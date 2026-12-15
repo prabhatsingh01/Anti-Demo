@@ -1,0 +1,82 @@
+export const DEFAULT_PROJECTS = [
+  {
+    slug: 'pulsemetrics',
+    title: 'PulseMetrics Analytics',
+    category: 'web-app',
+    categoryLabel: 'Web App',
+    thumbVariant: 'pulse',
+    shortDescription:
+      'Real-time SaaS telemetry dashboard featuring customizable KPI widgets, dark-mode charts, and sub-second filtering.',
+    summary:
+      'A high-throughput SaaS telemetry dashboard built with React, Node.js, and MongoDB aggregation pipelines so product teams can inspect live traffic and latency percentiles without page reloads.',
+    highlights: [
+      'Streamed live metrics via WebSockets with automatic reconnect and frame batching.',
+      'Designed responsive CSS Grid widget layouts supporting desktop, tablet, and mobile.',
+      'Achieved 99 Lighthouse Performance score with lean React rendering.'
+    ],
+    techStack: ['React', 'Node.js', 'MongoDB', 'WebSockets'],
+    actionLabel: 'Live',
+    actionUrl: '#contact',
+    order: 1
+  },
+  {
+    slug: 'nova',
+    title: 'Nova Design System',
+    category: 'ui-ux',
+    categoryLabel: 'UI / Design',
+    thumbVariant: 'nova',
+    shortDescription:
+      'Zero-dependency token library and 35+ WCAG AA accessible React UI primitives built for multi-brand web products.',
+    summary:
+      'A multi-theme design token architecture and accessible React component library built to unify typography, spacing, and interactive patterns across web products.',
+    highlights: [
+      'Defined semantic CSS custom properties for effortless dark/light mode theming.',
+      'Built 35+ keyboard-navigable React components tested against WCAG 2.1 AA contrast rules.',
+      'Reduced front-end styling duplication by 45% across client repositories.'
+    ],
+    techStack: ['React', 'CSS Tokens', 'ARIA', 'Vite'],
+    actionLabel: 'Docs',
+    actionUrl: '#contact',
+    order: 2
+  },
+  {
+    slug: 'relayhook',
+    title: 'RelayHook Message Gateway',
+    category: 'api',
+    categoryLabel: 'API & Tools',
+    thumbVariant: 'relay',
+    shortDescription:
+      'Express & MongoDB contact-form relay with schema validation, spam honeypot checks, and free external email forwarding.',
+    summary:
+      'A full-stack contact and webhook relay powered by Express and Mongoose that validates client submissions, filters automated spam, stores inquiries in MongoDB, and forwards notifications via free Message APIs.',
+    highlights: [
+      'Implemented strict field validation, honeypot filtering, and clean JSON error codes.',
+      'Persisted inquiries to MongoDB with optional Web3Forms/FormSubmit email forwarding.',
+      'Maintained sub-50ms median API response latency.'
+    ],
+    techStack: ['Express', 'MongoDB', 'Node.js', 'REST API'],
+    actionLabel: 'Try Live',
+    actionUrl: '#contact',
+    order: 3
+  },
+  {
+    slug: 'atlas',
+    title: 'Atlas Sprint Planner',
+    category: 'web-app',
+    categoryLabel: 'Web App',
+    thumbVariant: 'atlas',
+    shortDescription:
+      'Keyboard-first MERN project board with column triage, optimistic React state updates, and instant markdown export.',
+    summary:
+      'A collaborative sprint planning board tailored for fast keyboard triage, MongoDB-backed persistence, and clean markdown standup exports.',
+    highlights: [
+      'Added keyboard shortcuts alongside responsive multi-column card organization.',
+      'Synced board state with Express REST endpoints and MongoDB collections.',
+      'Exported sprint summaries directly to formatted Markdown in one click.'
+    ],
+    techStack: ['React', 'Express', 'MongoDB', 'PWA'],
+    actionLabel: 'Demo',
+    actionUrl: '#contact',
+    order: 4
+  }
+];
