@@ -1,79 +1,64 @@
-import { useEffect, useRef, useState } from 'react';
-import Navbar from './components/Navbar';
-import Hero from './components/Hero';
-import About from './components/About';
-import Skills from './components/Skills';
-import Projects from './components/Projects';
-import Contact from './components/Contact';
-import Footer from './components/Footer';
-import ProjectModal from './components/ProjectModal';
-import Toast from './components/Toast';
+import { useEffect, useState } from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import PortfolioPage from './pages/PortfolioPage';
+import { AuthProvider } from './admin/AuthContext';
+import ProtectedRoute from './admin/ProtectedRoute';
+import AdminLayout from './admin/components/AdminLayout';
+import LoginPage from './admin/pages/LoginPage';
+import OverviewPage from './admin/pages/OverviewPage';
+import ProjectsPage from './admin/pages/ProjectsPage';
+import ContentPage from './admin/pages/ContentPage';
+import ProfilePage from './admin/pages/ProfilePage';
+import InquiriesPage from './admin/pages/InquiriesPage';
+import EmailsPage from './admin/pages/EmailsPage';
+import SettingsPage from './admin/pages/SettingsPage';
 
 export default function App() {
   const [theme, setTheme] = useState(() => {
     const saved = localStorage.getItem('portfolio-theme');
     return saved === 'light' || saved === 'dark' ? saved : 'dark';
   });
-  const [selectedProject, setSelectedProject] = useState(null);
-  const [toastMsg, setToastMsg] = useState('');
-  const restoreFocusRef = useRef(null);
-  const toastTimerRef = useRef(null);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('portfolio-theme', theme);
   }, [theme]);
 
-  const showToast = (msg) => {
-    setToastMsg(msg);
-    clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => setToastMsg(''), 2600);
-  };
-
   const handleToggleTheme = () => {
-    setTheme((prev) => {
-      const next = prev === 'dark' ? 'light' : 'dark';
-      showToast(`Switched to ${next} mode`);
-      return next;
-    });
-  };
-
-  const handleSelectProject = (project, triggerEl) => {
-    restoreFocusRef.current = triggerEl;
-    setSelectedProject(project);
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
 
   return (
-    <>
-      <a className="skip-link" href="#main-content">
-        Skip to content
-      </a>
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          <Route
+            path="/"
+            element={<PortfolioPage theme={theme} onToggleTheme={handleToggleTheme} />}
+          />
 
-      <div className="ambient-bg" aria-hidden="true">
-        <div className="ambient-orb orb-1" />
-        <div className="ambient-orb orb-2" />
-        <div className="ambient-grid" />
-      </div>
+          <Route path="/admin/login" element={<LoginPage />} />
 
-      <Navbar theme={theme} onToggleTheme={handleToggleTheme} />
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute>
+                <AdminLayout theme={theme} onToggleTheme={handleToggleTheme} />
+              </ProtectedRoute>
+            }
+          >
+            <Route index element={<OverviewPage />} />
+            <Route path="projects" element={<ProjectsPage />} />
+            <Route path="content" element={<ContentPage />} />
+            <Route path="profile" element={<ProfilePage />} />
+            <Route path="inquiries" element={<InquiriesPage />} />
+            <Route path="emails" element={<EmailsPage />} />
+            <Route path="settings" element={<SettingsPage />} />
+          </Route>
 
-      <main id="main-content">
-        <Hero />
-        <About />
-        <Skills />
-        <Projects onSelectProject={handleSelectProject} />
-        <Contact onToast={showToast} />
-      </main>
-
-      <Footer />
-
-      <ProjectModal
-        project={selectedProject}
-        onClose={() => setSelectedProject(null)}
-        restoreFocusRef={restoreFocusRef}
-      />
-
-      <Toast message={toastMsg} />
-    </>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
   );
 }

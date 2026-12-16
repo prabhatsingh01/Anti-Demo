@@ -1,18 +1,33 @@
 import { useEffect, useRef, useState } from 'react';
-import { PROFILE } from '../data/portfolioData';
+import { DEFAULT_SITE_SETTINGS, PROFILE } from '../data/portfolioData';
 
-export default function Hero() {
-  const [roleText, setRoleText] = useState(PROFILE.roles[0]);
+export default function Hero({ profile = PROFILE, settings = DEFAULT_SITE_SETTINGS }) {
+  const roles =
+    Array.isArray(settings?.heroRoles) && settings.heroRoles.length > 0
+      ? settings.heroRoles
+      : PROFILE.roles;
+  const metrics =
+    Array.isArray(settings?.heroMetrics) && settings.heroMetrics.length > 0
+      ? settings.heroMetrics
+      : PROFILE.metrics;
+  const badge = settings?.heroBadge || profile?.availabilityText || DEFAULT_SITE_SETTINGS.heroBadge;
+  const heading = settings?.heroHeading || DEFAULT_SITE_SETTINGS.heroHeading;
+  const subtitle = settings?.heroSubtitle || DEFAULT_SITE_SETTINGS.heroSubtitle;
+  const displayName = profile?.name || PROFILE.name;
+  const resumeUrl = profile?.resumeUrl || settings?.resumeUrl || '';
+
+  const [roleText, setRoleText] = useState(roles[0] || '');
   const sectionRef = useRef(null);
 
   useEffect(() => {
+    setRoleText(roles[0] || '');
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReducedMotion) return;
+    if (prefersReducedMotion || roles.length === 0) return;
 
     let isMounted = true;
     let isSectionInView = true;
     let roleIdx = 0;
-    let charIdx = PROFILE.roles[0].length;
+    let charIdx = roles[0].length;
     let isDeleting = true;
     let timerId = null;
 
@@ -31,13 +46,13 @@ export default function Hero() {
         return;
       }
 
-      const current = PROFILE.roles[roleIdx];
+      const current = roles[roleIdx] || '';
       if (isDeleting) {
         charIdx -= 1;
-        setRoleText(current.slice(0, charIdx));
-        if (charIdx === 0) {
+        setRoleText(current.slice(0, Math.max(0, charIdx)));
+        if (charIdx <= 0) {
           isDeleting = false;
-          roleIdx = (roleIdx + 1) % PROFILE.roles.length;
+          roleIdx = (roleIdx + 1) % roles.length;
           timerId = setTimeout(tick, 320);
           return;
         }
@@ -45,7 +60,7 @@ export default function Hero() {
       } else {
         charIdx += 1;
         setRoleText(current.slice(0, charIdx));
-        if (charIdx === current.length) {
+        if (charIdx >= current.length) {
           isDeleting = true;
           timerId = setTimeout(tick, 1900);
           return;
@@ -61,7 +76,7 @@ export default function Hero() {
       clearTimeout(timerId);
       observer.disconnect();
     };
-  }, []);
+  }, [roles.join('|')]);
 
   return (
     <section className="hero section" id="home" ref={sectionRef}>
@@ -69,19 +84,17 @@ export default function Hero() {
         <div className="hero-content">
           <div className="availability-badge reveal is-visible">
             <span className="pulse-dot" aria-hidden="true" />
-            <span>Available for freelance &amp; full-time roles</span>
+            <span>{badge}</span>
           </div>
 
-          <h1 className="hero-title reveal is-visible">
-            Building <span className="gradient-text">fast, thoughtful</span> MERN web experiences that scale.
-          </h1>
+          <h1 className="hero-title reveal is-visible">{heading}</h1>
 
           <p className="hero-subtitle reveal is-visible">
-            Hi, I&apos;m <strong>{PROFILE.name}</strong> — a{' '}
+            Hi, I&apos;m <strong>{displayName}</strong> — a{' '}
             <span className="typed-role" aria-live="polite">
               {roleText}
             </span>{' '}
-            focused on MongoDB data modeling, Express REST APIs, and responsive React interfaces.
+            {subtitle}
           </p>
 
           <div className="hero-actions reveal is-visible">
@@ -94,16 +107,21 @@ export default function Hero() {
             <a href="#contact" className="btn btn-secondary">
               <span>Send a Message</span>
             </a>
+            {resumeUrl && (
+              <a href={resumeUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary">
+                <span>Download CV</span>
+              </a>
+            )}
           </div>
 
           <div className="hero-metrics reveal is-visible">
-            {PROFILE.metrics.map((metric, idx) => (
-              <div className="metric-group" key={metric.label}>
+            {metrics.map((metric, idx) => (
+              <div className="metric-group" key={`${metric.label}-${idx}`}>
                 <div className="metric-item">
                   <span className="metric-value">{metric.value}</span>
                   <span className="metric-label">{metric.label}</span>
                 </div>
-                {idx < PROFILE.metrics.length - 1 && <div className="metric-divider" aria-hidden="true" />}
+                {idx < metrics.length - 1 && <div className="metric-divider" aria-hidden="true" />}
               </div>
             ))}
           </div>

@@ -29,6 +29,9 @@ export default function ProjectModal({ project, onClose, restoreFocusRef }) {
   };
 
   const isOpen = Boolean(project);
+  const gallery = project
+    ? [project.thumbnailUrl, ...(project.images || [])].filter(Boolean)
+    : [];
 
   return (
     <div
@@ -57,28 +60,60 @@ export default function ProjectModal({ project, onClose, restoreFocusRef }) {
 
         {project && (
           <>
-            <span className="modal-category">{project.categoryLabel}</span>
+            <div className="modal-meta-row">
+              <span className="modal-category">{project.categoryLabel}</span>
+              {project.completionDate && (
+                <span className="modal-date">
+                  Completed {new Date(project.completionDate).toLocaleDateString(undefined, { year: 'numeric', month: 'short' })}
+                </span>
+              )}
+            </div>
+
             <h3 className="modal-title" id="modal-title">
               {project.title}
             </h3>
-            <p className="modal-summary">{project.summary}</p>
-            <div className="modal-highlights">
-              <h4>Key Highlights</h4>
-              <ul>
-                {(project.highlights || []).map((item) => (
-                  <li key={item}>{item}</li>
+
+            {gallery.length > 0 && (
+              <div className="modal-gallery">
+                {gallery.map((src, idx) => (
+                  <img key={`${src}-${idx}`} src={src} alt={`${project.title} preview ${idx + 1}`} />
                 ))}
-              </ul>
-            </div>
+              </div>
+            )}
+
+            <p className="modal-summary">{project.summary}</p>
+
+            {(project.highlights || []).length > 0 && (
+              <div className="modal-highlights">
+                <h4>Key Highlights</h4>
+                <ul>
+                  {project.highlights.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             <div className="modal-stack">
               {(project.techStack || []).map((tech) => (
                 <span key={tech}>{tech}</span>
               ))}
             </div>
+
             <div className="modal-actions">
+              {project.liveUrl && (
+                <a href={project.liveUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
+                  Visit Live Site
+                </a>
+              )}
+              {project.githubUrl && (
+                <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary">
+                  View Source on GitHub
+                </a>
+              )}
               <a
                 href="#contact"
-                className="btn btn-primary"
+                className={project.liveUrl ? 'btn btn-secondary' : 'btn btn-primary'}
                 onClick={() => handleClose(false)}
               >
                 Inquire About Similar Work

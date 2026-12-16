@@ -8,21 +8,21 @@ const router = Router();
 router.get('/', async (req, res, next) => {
   try {
     const { category } = req.query;
-    const validCategories = ['web-app', 'ui-ux', 'api'];
+    const validCategories = ['web-app', 'ui-ux', 'api', 'mobile', 'other'];
     const hasFilter = typeof category === 'string' && validCategories.includes(category);
 
     if (getDbStatus()) {
-      const filter = hasFilter ? { category } : {};
-      const dbProjects = await Project.find(filter).sort({ order: 1, createdAt: 1 }).lean();
+      const filter = hasFilter ? { published: true, category } : { published: true };
+      const dbProjects = await Project.find(filter)
+        .sort({ featured: -1, order: 1, createdAt: -1 })
+        .lean();
 
-      if (dbProjects.length > 0) {
-        return res.json({ source: 'mongodb', projects: dbProjects });
-      }
+      return res.json({ source: 'mongodb', projects: dbProjects });
     }
 
     const fallbackProjects = hasFilter
-      ? DEFAULT_PROJECTS.filter((p) => p.category === category)
-      : DEFAULT_PROJECTS;
+      ? DEFAULT_PROJECTS.filter((p) => p.category === category && p.published !== false)
+      : DEFAULT_PROJECTS.filter((p) => p.published !== false);
 
     return res.json({ source: 'seed-fallback', projects: fallbackProjects });
   } catch (err) {

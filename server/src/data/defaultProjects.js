@@ -5,6 +5,8 @@ export const DEFAULT_PROJECTS = [
     category: 'web-app',
     categoryLabel: 'Web App',
     thumbVariant: 'pulse',
+    thumbnailUrl: '',
+    images: [],
     shortDescription:
       'Real-time SaaS telemetry dashboard featuring customizable KPI widgets, dark-mode charts, and sub-second filtering.',
     summary:
@@ -15,8 +17,13 @@ export const DEFAULT_PROJECTS = [
       'Achieved 99 Lighthouse Performance score with lean React rendering.'
     ],
     techStack: ['React', 'Node.js', 'MongoDB', 'WebSockets'],
+    liveUrl: '',
+    githubUrl: '',
     actionLabel: 'Live',
     actionUrl: '#contact',
+    completionDate: new Date('2025-11-15'),
+    featured: true,
+    published: true,
     order: 1
   },
   {
@@ -25,6 +32,8 @@ export const DEFAULT_PROJECTS = [
     category: 'ui-ux',
     categoryLabel: 'UI / Design',
     thumbVariant: 'nova',
+    thumbnailUrl: '',
+    images: [],
     shortDescription:
       'Zero-dependency token library and 35+ WCAG AA accessible React UI primitives built for multi-brand web products.',
     summary:
@@ -35,8 +44,13 @@ export const DEFAULT_PROJECTS = [
       'Reduced front-end styling duplication by 45% across client repositories.'
     ],
     techStack: ['React', 'CSS Tokens', 'ARIA', 'Vite'],
+    liveUrl: '',
+    githubUrl: '',
     actionLabel: 'Docs',
     actionUrl: '#contact',
+    completionDate: new Date('2025-08-20'),
+    featured: true,
+    published: true,
     order: 2
   },
   {
@@ -45,18 +59,25 @@ export const DEFAULT_PROJECTS = [
     category: 'api',
     categoryLabel: 'API & Tools',
     thumbVariant: 'relay',
+    thumbnailUrl: '',
+    images: [],
     shortDescription:
-      'Express & MongoDB contact-form relay with schema validation, spam honeypot checks, and free external email forwarding.',
+      'Express & MongoDB contact-form relay with schema validation, spam honeypot checks, and external email forwarding.',
     summary:
-      'A full-stack contact and webhook relay powered by Express and Mongoose that validates client submissions, filters automated spam, stores inquiries in MongoDB, and forwards notifications via free Message APIs.',
+      'A full-stack contact and webhook relay powered by Express and Mongoose that validates client submissions, filters automated spam, stores inquiries in MongoDB, and forwards notifications via Message APIs.',
     highlights: [
       'Implemented strict field validation, honeypot filtering, and clean JSON error codes.',
-      'Persisted inquiries to MongoDB with optional Web3Forms/FormSubmit email forwarding.',
+      'Persisted inquiries to MongoDB with optional SMTP/Web3Forms email forwarding.',
       'Maintained sub-50ms median API response latency.'
     ],
     techStack: ['Express', 'MongoDB', 'Node.js', 'REST API'],
+    liveUrl: '',
+    githubUrl: '',
     actionLabel: 'Try Live',
     actionUrl: '#contact',
+    completionDate: new Date('2025-05-10'),
+    featured: false,
+    published: true,
     order: 3
   },
   {
@@ -65,6 +86,8 @@ export const DEFAULT_PROJECTS = [
     category: 'web-app',
     categoryLabel: 'Web App',
     thumbVariant: 'atlas',
+    thumbnailUrl: '',
+    images: [],
     shortDescription:
       'Keyboard-first MERN project board with column triage, optimistic React state updates, and instant markdown export.',
     summary:
@@ -75,8 +98,13 @@ export const DEFAULT_PROJECTS = [
       'Exported sprint summaries directly to formatted Markdown in one click.'
     ],
     techStack: ['React', 'Express', 'MongoDB', 'PWA'],
+    liveUrl: '',
+    githubUrl: '',
     actionLabel: 'Demo',
     actionUrl: '#contact',
+    completionDate: new Date('2025-02-18'),
+    featured: false,
+    published: true,
     order: 4
   }
 ];

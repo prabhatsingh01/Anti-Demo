@@ -1,8 +1,7 @@
-import 'dotenv/config';
+import './config/env.js';
 import mongoose from 'mongoose';
 import { connectDB } from './config/db.js';
-import { Project } from './models/Project.js';
-import { DEFAULT_PROJECTS } from './data/defaultProjects.js';
+import { ensureInitialData } from './services/bootstrapService.js';
 
 async function seed() {
   const connected = await connectDB();
@@ -11,15 +10,8 @@ async function seed() {
     process.exit(1);
   }
 
-  for (const item of DEFAULT_PROJECTS) {
-    await Project.findOneAndUpdate({ slug: item.slug }, item, {
-      upsert: true,
-      new: true,
-      setDefaultsOnInsert: true
-    });
-  }
-
-  console.log(`[seed] Upserted ${DEFAULT_PROJECTS.length} portfolio projects.`);
+  await ensureInitialData({ forceProjects: true });
+  console.log('[seed] Portfolio CMS database seed complete.');
   await mongoose.disconnect();
 }
 

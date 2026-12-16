@@ -1,9 +1,21 @@
 export const PROFILE = {
   brandInitials: 'PS',
   name: 'Prabhat Singh',
-  roleTitle: 'MERN Stack & UI Engineer',
+  professionalTitle: 'MERN Stack & UI Engineer',
+  avatarUrl: '',
+  bio: "I'm a full-stack developer who cares equally about database clarity under the hood and smooth UI craft in the browser.",
   email: 'prabhatsinghc01@example.com',
-  location: 'Noida,UP',
+  phone: '',
+  location: 'Noida, UP',
+  availabilityText: 'Available for freelance & full-time roles',
+  skills: ['MongoDB', 'Express.js', 'React 18', 'Node.js', 'TypeScript', 'REST APIs', 'Design Systems', 'Docker'],
+  socialLinks: {
+    github: 'https://github.com',
+    linkedin: 'https://linkedin.com',
+    twitter: 'https://x.com',
+    website: ''
+  },
+  resumeUrl: '',
   roles: ['MERN Stack Developer', 'React UI Engineer', 'Express API Architect', 'Design Systems Builder'],
   metrics: [
     { value: '4+', label: 'Years Building' },
@@ -51,6 +63,63 @@ export const SKILL_CATEGORIES = [
   }
 ];
 
+export const DEFAULT_SITE_SETTINGS = {
+  siteTitle: 'Prabhat Singh — MERN Stack Portfolio',
+  siteDescription:
+    'Personal portfolio of Prabhat Singh — MERN Stack Developer & UI Engineer building fast, accessible full-stack web applications.',
+  seoTitle: 'Prabhat Singh — MERN Stack Developer & UI Engineer',
+  seoDescription:
+    'Full-stack web applications, design systems, and REST APIs built with MongoDB, Express, React, and Node.js.',
+  heroBadge: PROFILE.availabilityText,
+  heroHeading: 'Building fast, thoughtful MERN web experiences that scale.',
+  heroSubtitle: 'Focused on MongoDB data modeling, Express REST APIs, and responsive React interfaces.',
+  heroRoles: PROFILE.roles,
+  heroMetrics: PROFILE.metrics,
+  aboutEyebrow: 'About Me',
+  aboutHeading: 'Bridging engineering rigor with visual craft',
+  aboutSubtitle: 'I turn complex product ideas into intuitive, high-performing full-stack experiences.',
+  aboutLead:
+    "I'm a full-stack developer who cares equally about database clarity under the hood and smooth UI craft in the browser.",
+  aboutParagraphs: [
+    "Over the past four years, I've designed and shipped MERN stack web platforms, telemetry dashboards, and Express/MongoDB APIs for startups and product teams. I enjoy simplifying messy workflows into fast, maintainable applications.",
+    "When I'm not coding, I experiment with micro-interactions, refine React component libraries, and write notes on API reliability and front-end accessibility."
+  ],
+  aboutExperienceLabel: '4+ Years MERN Stack',
+  aboutSpecialtyLabel: 'React Apps & REST APIs',
+  aboutPillars: [
+    {
+      title: 'Full-Stack Speed',
+      description: 'Lean React bundles, indexed MongoDB queries, and smooth 60fps transitions.'
+    },
+    {
+      title: 'Human-Centered UI',
+      description: 'Keyboard accessible, responsive layouts with clear hierarchy and thoughtful feedback.'
+    }
+  ],
+  skillsHeading: 'Technologies I work with',
+  skillsSubtitle: 'A MERN-centered toolkit focused on reliability, developer ergonomics, and modern web standards.',
+  skillCategories: SKILL_CATEGORIES,
+  services: [],
+  experience: [],
+  education: [],
+  socialLinks: PROFILE.socialLinks,
+  resumeUrl: '',
+  contactHeading: "Let's build something together",
+  contactSubtitle: 'Send an enquiry directly — saved securely in the database and delivered to my inbox.',
+  contactLead:
+    'I typically reply within 24 hours. Open to MERN stack engineering, React UI architecture, and select freelance engagements.',
+  contactEmail: PROFILE.email,
+  contactPhone: '',
+  contactLocation: PROFILE.location,
+  footerText: 'Built with MongoDB, Express, React & Node.js.',
+  footerLinks: [
+    { label: 'Top', url: '#home' },
+    { label: 'About', url: '#about' },
+    { label: 'Projects', url: '#projects' },
+    { label: 'Contact', url: '#contact' }
+  ]
+};
+
 export const FALLBACK_PROJECTS = [
   {
     slug: 'pulsemetrics',
@@ -58,6 +127,8 @@ export const FALLBACK_PROJECTS = [
     category: 'web-app',
     categoryLabel: 'Web App',
     thumbVariant: 'pulse',
+    thumbnailUrl: '',
+    images: [],
     shortDescription:
       'Real-time SaaS telemetry dashboard featuring customizable KPI widgets, dark-mode charts, and sub-second filtering.',
     summary:
@@ -68,8 +139,12 @@ export const FALLBACK_PROJECTS = [
       'Achieved 99 Lighthouse Performance score with lean React rendering.'
     ],
     techStack: ['React', 'Node.js', 'MongoDB', 'WebSockets'],
+    liveUrl: '',
+    githubUrl: '',
     actionLabel: 'Live',
-    actionUrl: '#contact'
+    actionUrl: '#contact',
+    featured: true,
+    published: true
   },
   {
     slug: 'nova',
@@ -77,6 +152,8 @@ export const FALLBACK_PROJECTS = [
     category: 'ui-ux',
     categoryLabel: 'UI / Design',
     thumbVariant: 'nova',
+    thumbnailUrl: '',
+    images: [],
     shortDescription:
       'Zero-dependency token library and 35+ WCAG AA accessible React UI primitives built for multi-brand web products.',
     summary:
@@ -87,8 +164,12 @@ export const FALLBACK_PROJECTS = [
       'Reduced front-end styling duplication by 45% across client repositories.'
     ],
     techStack: ['React', 'CSS Tokens', 'ARIA', 'Vite'],
+    liveUrl: '',
+    githubUrl: '',
     actionLabel: 'Docs',
-    actionUrl: '#contact'
+    actionUrl: '#contact',
+    featured: true,
+    published: true
   },
   {
     slug: 'relayhook',
@@ -96,18 +177,24 @@ export const FALLBACK_PROJECTS = [
     category: 'api',
     categoryLabel: 'API & Tools',
     thumbVariant: 'relay',
+    thumbnailUrl: '',
+    images: [],
     shortDescription:
-      'Express & MongoDB contact-form relay with schema validation, spam honeypot checks, and free external email forwarding.',
+      'Express & MongoDB contact-form relay with schema validation, spam honeypot checks, and external email forwarding.',
     summary:
-      'A full-stack contact and webhook relay powered by Express and Mongoose that validates client submissions, filters automated spam, stores inquiries in MongoDB, and forwards notifications via free Message APIs.',
+      'A full-stack contact and webhook relay powered by Express and Mongoose that validates client submissions, filters automated spam, stores inquiries in MongoDB, and forwards notifications via Message APIs.',
     highlights: [
       'Implemented strict field validation, honeypot filtering, and clean JSON error codes.',
-      'Persisted inquiries to MongoDB with optional Web3Forms/FormSubmit email forwarding.',
+      'Persisted inquiries to MongoDB with optional SMTP/Web3Forms email forwarding.',
       'Maintained sub-50ms median API response latency.'
     ],
     techStack: ['Express', 'MongoDB', 'Node.js', 'REST API'],
+    liveUrl: '',
+    githubUrl: '',
     actionLabel: 'Try Live',
-    actionUrl: '#contact'
+    actionUrl: '#contact',
+    featured: false,
+    published: true
   },
   {
     slug: 'atlas',
@@ -115,6 +202,8 @@ export const FALLBACK_PROJECTS = [
     category: 'web-app',
     categoryLabel: 'Web App',
     thumbVariant: 'atlas',
+    thumbnailUrl: '',
+    images: [],
     shortDescription:
       'Keyboard-first MERN project board with column triage, optimistic React state updates, and instant markdown export.',
     summary:
@@ -125,7 +214,11 @@ export const FALLBACK_PROJECTS = [
       'Exported sprint summaries directly to formatted Markdown in one click.'
     ],
     techStack: ['React', 'Express', 'MongoDB', 'PWA'],
+    liveUrl: '',
+    githubUrl: '',
     actionLabel: 'Demo',
-    actionUrl: '#contact'
+    actionUrl: '#contact',
+    featured: false,
+    published: true
   }
 ];

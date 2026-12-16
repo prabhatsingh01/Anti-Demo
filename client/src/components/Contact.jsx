@@ -1,26 +1,24 @@
 import { useRef, useState } from 'react';
-import { PROFILE } from '../data/portfolioData';
+import { DEFAULT_SITE_SETTINGS, PROFILE } from '../data/portfolioData';
 import { useScrollReveal } from '../hooks/useScrollReveal';
-
-const WEB3FORMS_ENDPOINT = 'https://api.web3forms.com/submit';
-const WEB3FORMS_ACCESS_KEY = (import.meta.env.VITE_WEB3FORMS_ACCESS_KEY || '').trim();
 
 const INITIAL_FORM = {
   name: '',
   email: '',
   phone: '',
+  company: '',
   subject: '',
   message: '',
   botcheck: false
 };
 
 function normalizeSubmissionSignature(values) {
-  return [values.name, values.email, values.phone, values.subject, values.message]
+  return [values.name, values.email, values.phone, values.company, values.subject, values.message]
     .map((val) => String(val || '').trim().toLowerCase())
     .join('|');
 }
 
-export default function Contact({ onToast }) {
+export default function Contact({ onToast, profile = PROFILE, settings = DEFAULT_SITE_SETTINGS }) {
   const [form, setForm] = useState(INITIAL_FORM);
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
@@ -34,18 +32,30 @@ export default function Contact({ onToast }) {
   const infoReveal = useScrollReveal();
   const formReveal = useScrollReveal();
 
+  const contactEmail = settings?.contactEmail || profile?.email || PROFILE.email;
+  const contactPhone = settings?.contactPhone || profile?.phone || '';
+  const contactLocation = settings?.contactLocation || profile?.location || PROFILE.location;
+  const contactHeading = settings?.contactHeading || DEFAULT_SITE_SETTINGS.contactHeading;
+  const contactSubtitle = settings?.contactSubtitle || DEFAULT_SITE_SETTINGS.contactSubtitle;
+  const contactLead = settings?.contactLead || DEFAULT_SITE_SETTINGS.contactLead;
+  const socials = settings?.socialLinks || profile?.socialLinks || PROFILE.socialLinks;
+
   const validateField = (name, value) => {
     const trimmed = String(value || '').trim();
+    if (name === 'company' || name === 'phone') {
+      if (!trimmed) return '';
+      if (name === 'phone') {
+        const digits = trimmed.replace(/\D/g, '');
+        if (!/^[+\d\s().-]+$/.test(trimmed) || digits.length < 7 || digits.length > 15) {
+          return 'Please enter a valid phone number (7-15 digits).';
+        }
+      }
+      return '';
+    }
     if (!trimmed) return 'This field is required.';
     if (name === 'name' && trimmed.length < 2) return 'Please enter at least 2 characters.';
     if (name === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
       return 'Please enter a valid email address.';
-    }
-    if (name === 'phone') {
-      const digits = trimmed.replace(/\D/g, '');
-      if (!/^[+\d\s().-]+$/.test(trimmed) || digits.length < 7 || digits.length > 15) {
-        return 'Please enter a valid phone number (7-15 digits).';
-      }
     }
     if (name === 'subject' && trimmed.length < 3) return 'Please enter a short subject (3+ characters).';
     if (name === 'message' && trimmed.length < 10) return 'Please write at least 10 characters.';
@@ -70,7 +80,7 @@ export default function Contact({ onToast }) {
   const handleCopyEmail = async () => {
     try {
       if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(PROFILE.email);
+        await navigator.clipboard.writeText(contactEmail);
       }
       setCopied(true);
       onToast('Email copied to clipboard');
@@ -85,13 +95,13 @@ export default function Contact({ onToast }) {
     if (isSubmittingRef.current) return;
 
     setFeedback(null);
-
     if (form.botcheck) return;
 
     const nextErrors = {
       name: validateField('name', form.name),
       email: validateField('email', form.email),
       phone: validateField('phone', form.phone),
+      company: validateField('company', form.company),
       subject: validateField('subject', form.subject),
       message: validateField('message', form.message)
     };
@@ -100,14 +110,6 @@ export default function Contact({ onToast }) {
     const hasError = Object.values(nextErrors).some(Boolean);
     if (hasError) {
       setFeedback({ type: 'error', text: 'Please fix the highlighted fields before sending.' });
-      return;
-    }
-
-    if (!WEB3FORMS_ACCESS_KEY) {
-      setFeedback({
-        type: 'error',
-        text: 'Email delivery is not configured yet. Please set VITE_WEB3FORMS_ACCESS_KEY.'
-      });
       return;
     }
 
@@ -128,42 +130,41 @@ export default function Contact({ onToast }) {
     setLoading(true);
 
     try {
-      const formData = new FormData();
-      formData.append('access_key', WEB3FORMS_ACCESS_KEY);
-      formData.append('from_name', `${PROFILE.name} Website`);
-      formData.append('subject', `Website Enquiry: ${form.subject.trim()}`);
-      formData.append('name', form.name.trim());
-      formData.append('email', form.email.trim());
-      formData.append('phone', form.phone.trim());
-      formData.append('replyto', form.email.trim());
-      formData.append('message', form.message.trim());
-      formData.append('botcheck', '');
-
-      const response = await fetch(WEB3FORMS_ENDPOINT, {
+      const response = await fetch('/api/messages', {
         method: 'POST',
-        body: formData
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: form.name.trim(),
+          email: form.email.trim(),
+          phone: form.phone.trim(),
+          company: form.company.trim(),
+          subject: form.subject.trim(),
+          message: form.message.trim(),
+          botcheck: false
+        })
       });
 
       const data = await response.json().catch(() => ({}));
-      if (response.ok && data.success === true) {
+      if (response.ok && data.ok) {
         lastSubmittedRef.current = { signature, timestamp: Date.now() };
         setFeedback({
           type: 'success',
-          text: `Thank you, ${form.name.trim()}! Your enquiry has been sent directly to my email.`
+          text: data.message || `Thank you, ${form.name.trim()}! Your enquiry has been saved.`
         });
         setForm(INITIAL_FORM);
         setErrors({});
-        onToast('Enquiry sent successfully!');
+        onToast('Enquiry submitted successfully!');
       } else {
+        if (data.errors) setErrors(data.errors);
         setFeedback({
           type: 'error',
-          text: data.message || 'Email delivery failed. Please try again or reach out directly via email.'
+          text: data.message || 'Unable to submit your enquiry. Please check the fields and try again.'
         });
       }
     } catch {
       setFeedback({
         type: 'error',
-        text: `Unable to send your enquiry right now. Please check your connection or email ${PROFILE.email} directly.`
+        text: `Unable to reach the server right now. Please check your connection or email ${contactEmail} directly.`
       });
     } finally {
       isSubmittingRef.current = false;
@@ -176,19 +177,15 @@ export default function Contact({ onToast }) {
       <div className="container">
         <div ref={headerReveal.ref} className={`section-header reveal${headerReveal.isVisible ? ' is-visible' : ''}`}>
           <span className="section-eyebrow">Get In Touch</span>
-          <h2 className="section-title">Let&apos;s build something together</h2>
-          <p className="section-desc">
-            Send an enquiry directly to my inbox — powered by Web3Forms for instant email delivery.
-          </p>
+          <h2 className="section-title">{contactHeading}</h2>
+          <p className="section-desc">{contactSubtitle}</p>
         </div>
 
         <div className="contact-grid">
           <aside ref={infoReveal.ref} className={`contact-info reveal${infoReveal.isVisible ? ' is-visible' : ''}`}>
             <div className="info-card">
               <h3>Direct Channels</h3>
-              <p className="info-lead">
-                I typically reply within 24 hours. Open to MERN stack engineering, React UI architecture, and select freelance engagements.
-              </p>
+              <p className="info-lead">{contactLead}</p>
 
               <div className="contact-methods">
                 <div className="method-item">
@@ -201,8 +198,8 @@ export default function Contact({ onToast }) {
                   <div className="method-body">
                     <span className="method-label">Email</span>
                     <div className="email-copy-row">
-                      <a href={`mailto:${PROFILE.email}`} className="method-value">
-                        {PROFILE.email}
+                      <a href={`mailto:${contactEmail}`} className="method-value">
+                        {contactEmail}
                       </a>
                       <button type="button" className="copy-btn" onClick={handleCopyEmail}>
                         {copied ? 'Copied!' : 'Copy'}
@@ -210,6 +207,22 @@ export default function Contact({ onToast }) {
                     </div>
                   </div>
                 </div>
+
+                {contactPhone && (
+                  <div className="method-item">
+                    <div className="method-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                      </svg>
+                    </div>
+                    <div className="method-body">
+                      <span className="method-label">Phone</span>
+                      <a href={`tel:${contactPhone}`} className="method-value">
+                        {contactPhone}
+                      </a>
+                    </div>
+                  </div>
+                )}
 
                 <div className="method-item">
                   <div className="method-icon" aria-hidden="true">
@@ -220,34 +233,32 @@ export default function Contact({ onToast }) {
                   </div>
                   <div className="method-body">
                     <span className="method-label">Location</span>
-                    <span className="method-value">{PROFILE.location}</span>
-                  </div>
-                </div>
-
-                <div className="method-item">
-                  <div className="method-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="12" cy="12" r="10" />
-                      <polyline points="12 6 12 12 16 14" />
-                    </svg>
-                  </div>
-                  <div className="method-body">
-                    <span className="method-label">Enquiry Delivery</span>
-                    <span className="method-value api-badge">Direct to Email (Web3Forms)</span>
+                    <span className="method-value">{contactLocation}</span>
                   </div>
                 </div>
               </div>
 
               <div className="social-links" aria-label="Social profiles">
-                <a href="https://github.com" target="_blank" rel="noopener noreferrer" className="social-pill">
-                  <span>GitHub</span>
-                </a>
-                <a href="https://linkedin.com" target="_blank" rel="noopener noreferrer" className="social-pill">
-                  <span>LinkedIn</span>
-                </a>
-                <a href="https://x.com" target="_blank" rel="noopener noreferrer" className="social-pill">
-                  <span>X / Twitter</span>
-                </a>
+                {socials?.github && (
+                  <a href={socials.github} target="_blank" rel="noopener noreferrer" className="social-pill">
+                    <span>GitHub</span>
+                  </a>
+                )}
+                {socials?.linkedin && (
+                  <a href={socials.linkedin} target="_blank" rel="noopener noreferrer" className="social-pill">
+                    <span>LinkedIn</span>
+                  </a>
+                )}
+                {socials?.twitter && (
+                  <a href={socials.twitter} target="_blank" rel="noopener noreferrer" className="social-pill">
+                    <span>X / Twitter</span>
+                  </a>
+                )}
+                {socials?.website && (
+                  <a href={socials.website} target="_blank" rel="noopener noreferrer" className="social-pill">
+                    <span>Website</span>
+                  </a>
+                )}
               </div>
             </div>
           </aside>
@@ -310,20 +321,17 @@ export default function Contact({ onToast }) {
 
               <div className="form-row">
                 <div className="form-group">
-                  <label htmlFor="phone">
-                    Phone Number <span className="req">*</span>
-                  </label>
+                  <label htmlFor="phone">Phone Number</label>
                   <input
                     id="phone"
                     name="phone"
                     type="tel"
-                    placeholder="+91 98765 43210"
+                    placeholder="+91 98765 43210 (optional)"
                     value={form.phone}
                     onChange={handleChange}
                     onBlur={handleBlur}
                     className={errors.phone ? 'invalid' : ''}
                     autoComplete="tel"
-                    required
                   />
                   <span className="field-error" aria-live="polite">
                     {errors.phone || ''}
@@ -331,24 +339,39 @@ export default function Contact({ onToast }) {
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor="subject">
-                    Subject <span className="req">*</span>
-                  </label>
+                  <label htmlFor="company">Company</label>
                   <input
-                    id="subject"
-                    name="subject"
+                    id="company"
+                    name="company"
                     type="text"
-                    placeholder="Project inquiry, collaboration, or hello"
-                    value={form.subject}
+                    placeholder="Acme Inc. (optional)"
+                    value={form.company}
                     onChange={handleChange}
                     onBlur={handleBlur}
-                    className={errors.subject ? 'invalid' : ''}
-                    required
+                    autoComplete="organization"
                   />
-                  <span className="field-error" aria-live="polite">
-                    {errors.subject || ''}
-                  </span>
+                  <span className="field-error" aria-live="polite" />
                 </div>
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="subject">
+                  Subject <span className="req">*</span>
+                </label>
+                <input
+                  id="subject"
+                  name="subject"
+                  type="text"
+                  placeholder="Project inquiry, collaboration, or hello"
+                  value={form.subject}
+                  onChange={handleChange}
+                  onBlur={handleBlur}
+                  className={errors.subject ? 'invalid' : ''}
+                  required
+                />
+                <span className="field-error" aria-live="polite">
+                  {errors.subject || ''}
+                </span>
               </div>
 
               <div className="form-group">
@@ -384,7 +407,7 @@ export default function Contact({ onToast }) {
                     <polygon points="22 2 15 22 11 13 2 9 22 2" />
                   </svg>
                 </button>
-                <span className="api-note">Delivered directly to email via Web3Forms</span>
+                <span className="api-note">Saved directly in MongoDB &amp; routed to Admin Inbox</span>
               </div>
 
               {feedback && (

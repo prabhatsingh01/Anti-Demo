@@ -9,10 +9,14 @@ const NAV_ITEMS = [
   { id: 'contact', label: 'Contact' }
 ];
 
-export default function Navbar({ theme, onToggleTheme }) {
+export default function Navbar({ theme, onToggleTheme, profile = PROFILE, settings }) {
   const [scrolled, setScrolled] = useState(false);
   const [activeSection, setActiveSection] = useState('home');
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const brandName = profile?.name || PROFILE.name;
+  const brandInitials = profile?.brandInitials || PROFILE.brandInitials;
+  const resumeUrl = profile?.resumeUrl || settings?.resumeUrl || '';
 
   useEffect(() => {
     const onScroll = () => {
@@ -46,12 +50,12 @@ export default function Navbar({ theme, onToggleTheme }) {
     <>
       <header className={`site-header${scrolled ? ' scrolled' : ''}`} id="site-header">
         <div className="container nav-container">
-          <a href="#home" className="brand" aria-label={`${PROFILE.name} Home`}>
+          <a href="#home" className="brand" aria-label={`${brandName} Home`}>
             <span className="brand-mark" aria-hidden="true">
-              {PROFILE.brandInitials}
+              {brandInitials}
             </span>
             <span className="brand-text">
-              {PROFILE.name}
+              {brandName}
               <span className="accent-dot">.</span>
             </span>
           </a>
@@ -66,6 +70,11 @@ export default function Navbar({ theme, onToggleTheme }) {
                 {item.label}
               </a>
             ))}
+            {resumeUrl && (
+              <a href={resumeUrl} target="_blank" rel="noopener noreferrer" className="nav-link">
+                Resume
+              </a>
+            )}
           </nav>
 
           <div className="nav-actions">
@@ -119,6 +128,17 @@ export default function Navbar({ theme, onToggleTheme }) {
               {item.label}
             </a>
           ))}
+          {resumeUrl && (
+            <a
+              href={resumeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mobile-nav-link"
+              onClick={() => setMobileOpen(false)}
+            >
+              Resume / CV
+            </a>
+          )}
           <a href="#contact" className="btn btn-primary mobile-cta" onClick={() => setMobileOpen(false)}>
             Let&apos;s Talk
           </a>

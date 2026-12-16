@@ -1,4 +1,4 @@
-import { SKILL_CATEGORIES } from '../data/portfolioData';
+import { DEFAULT_SITE_SETTINGS, PROFILE, SKILL_CATEGORIES } from '../data/portfolioData';
 import { useScrollReveal } from '../hooks/useScrollReveal';
 
 function SkillIcon({ accent }) {
@@ -26,27 +26,33 @@ function SkillIcon({ accent }) {
   );
 }
 
-export default function Skills() {
+export default function Skills({ profile = PROFILE, settings = DEFAULT_SITE_SETTINGS }) {
   const headerReveal = useScrollReveal();
   const gridReveal = useScrollReveal({ threshold: 0.15 });
+
+  const heading = settings?.skillsHeading || DEFAULT_SITE_SETTINGS.skillsHeading;
+  const subtitle = settings?.skillsSubtitle || DEFAULT_SITE_SETTINGS.skillsSubtitle;
+  const categories =
+    Array.isArray(settings?.skillCategories) && settings.skillCategories.length > 0
+      ? settings.skillCategories
+      : SKILL_CATEGORIES;
+  const extraSkills = Array.isArray(profile?.skills) ? profile.skills : [];
 
   return (
     <section className="skills section" id="skills">
       <div className="container">
         <div ref={headerReveal.ref} className={`section-header reveal${headerReveal.isVisible ? ' is-visible' : ''}`}>
           <span className="section-eyebrow">Skills &amp; Stack</span>
-          <h2 className="section-title">Technologies I work with</h2>
-          <p className="section-desc">
-            A MERN-centered toolkit focused on reliability, developer ergonomics, and modern web standards.
-          </p>
+          <h2 className="section-title">{heading}</h2>
+          <p className="section-desc">{subtitle}</p>
         </div>
 
         <div ref={gridReveal.ref} className="skills-grid">
-          {SKILL_CATEGORIES.map((category) => (
-            <article key={category.id} className={`skill-card reveal${gridReveal.isVisible ? ' is-visible' : ''}`}>
+          {categories.map((category, idx) => (
+            <article key={category.id || idx} className={`skill-card reveal${gridReveal.isVisible ? ' is-visible' : ''}`}>
               <div className="skill-card-head">
-                <div className={`skill-icon ${category.accent}`} aria-hidden="true">
-                  <SkillIcon accent={category.accent} />
+                <div className={`skill-icon ${category.accent || 'sky'}`} aria-hidden="true">
+                  <SkillIcon accent={category.accent || 'sky'} />
                 </div>
                 <div>
                   <h3>{category.title}</h3>
@@ -55,7 +61,7 @@ export default function Skills() {
               </div>
 
               <div className="skill-bars">
-                {category.bars.map((bar) => (
+                {(category.bars || []).map((bar) => (
                   <div key={bar.label} className="skill-bar-item">
                     <div className="skill-bar-label">
                       <span>{bar.label}</span>
@@ -72,13 +78,24 @@ export default function Skills() {
               </div>
 
               <div className="skill-tags">
-                {category.tags.map((tag) => (
+                {(category.tags || []).map((tag) => (
                   <span key={tag}>{tag}</span>
                 ))}
               </div>
             </article>
           ))}
         </div>
+
+        {extraSkills.length > 0 && (
+          <div className="cms-core-skills">
+            <span className="cms-core-label">Core Proficiencies:</span>
+            <div className="skill-tags">
+              {extraSkills.map((sk) => (
+                <span key={sk}>{sk}</span>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );
