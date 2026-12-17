@@ -4,7 +4,12 @@ import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { query } from '../config/db.js';
 import { requireAdmin } from '../middleware/auth.js';
-import { UPLOADS_DIR, uploadImageMiddleware, uploadResumeMiddleware } from '../middleware/upload.js';
+import {
+  UPLOADS_DIR,
+  resolveUploadedFilename,
+  uploadImageMiddleware,
+  uploadResumeMiddleware
+} from '../middleware/upload.js';
 import { AdminUser } from '../models/AdminUser.js';
 import { Project } from '../models/Project.js';
 import { SiteSettings } from '../models/SiteSettings.js';
@@ -409,15 +414,19 @@ router.post('/upload/image', (req, res, next) => {
         : 'project';
 
       const docs = await Media.createMany(
-        files.map((file) => ({
-          filename: file.filename,
-          originalName: sanitizeText(file.originalname, 200),
-          mimeType: file.mimetype,
-          size: file.size,
-          url: `/uploads/${file.filename}`,
-          category,
-          uploadedBy: req.admin.id
-        }))
+        files.map((file) => {
+          const filename = resolveUploadedFilename(file, 'image');
+          return {
+            filename,
+            originalName: sanitizeText(file.originalname, 200),
+            mimeType: file.mimetype,
+            size: file.size,
+            url: `/uploads/${filename}`,
+            category,
+            fileData: file.buffer || null,
+            uploadedBy: req.admin.id
+          };
+        })
       );
 
       return res.status(201).json({
@@ -449,13 +458,15 @@ router.post('/upload/resume', (req, res, next) => {
         return res.status(400).json({ ok: false, message: 'No PDF file provided.' });
       }
 
+      const filename = resolveUploadedFilename(file, 'resume');
       const doc = await Media.create({
-        filename: file.filename,
+        filename,
         originalName: sanitizeText(file.originalname, 200),
         mimeType: file.mimetype,
         size: file.size,
-        url: `/uploads/${file.filename}`,
+        url: `/uploads/${filename}`,
         category: 'resume',
+        fileData: file.buffer || null,
         uploadedBy: req.admin.id
       });
 

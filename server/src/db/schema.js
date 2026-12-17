@@ -125,10 +125,12 @@ export async function ensureSchema(pool) {
       size INTEGER NOT NULL,
       url TEXT NOT NULL,
       category VARCHAR(20) NOT NULL DEFAULT 'general',
+      file_data BYTEA,
       uploaded_by UUID REFERENCES admin_users(id) ON DELETE SET NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    ALTER TABLE media ADD COLUMN IF NOT EXISTS file_data BYTEA;
     CREATE INDEX IF NOT EXISTS idx_media_created_at ON media (created_at DESC);
   `);
 }

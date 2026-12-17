@@ -56,9 +56,9 @@ export async function connectDB() {
   const candidatePool = new Pool({
     connectionString: sanitizeConnectionString(connectionString, sslConfig),
     ssl: sslConfig,
-    max: Number(process.env.PG_POOL_MAX) || 15,
+    max: Number(process.env.PG_POOL_MAX) || (process.env.VERCEL ? 5 : 15),
     idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 4000,
+    connectionTimeoutMillis: 8000,
     allowExitOnIdle: true
   });
 
