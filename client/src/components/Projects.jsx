@@ -44,7 +44,7 @@ function ThumbMockup({ variant }) {
       <div className="thumb-mockup">
         <div className="mock-terminal">
           <code>POST /api/messages 201 OK</code>
-          <code>mongodb: saved &bull; 38ms</code>
+          <code>postgresql: saved &bull; 12ms</code>
         </div>
       </div>
     );
@@ -60,7 +60,7 @@ function ThumbMockup({ variant }) {
   );
 }
 
-export default function Projects({ projects = FALLBACK_PROJECTS, dataSource = 'mongodb', onSelectProject }) {
+export default function Projects({ projects = FALLBACK_PROJECTS, dataSource = 'postgresql', onSelectProject }) {
   const [activeFilter, setActiveFilter] = useState('all');
   const headerReveal = useScrollReveal();
 
@@ -86,7 +86,7 @@ export default function Projects({ projects = FALLBACK_PROJECTS, dataSource = 'm
             <span className="section-eyebrow">Selected Work ({dataSource})</span>
             <h2 className="section-title">Featured Projects</h2>
             <p className="section-desc">
-              Full-stack MERN applications, accessible UI systems, and API-driven developer tools.
+              Full-stack PERN applications, accessible UI systems, and API-driven developer tools.
             </p>
           </div>
 
@@ -121,7 +121,13 @@ export default function Projects({ projects = FALLBACK_PROJECTS, dataSource = 'm
                 <article key={project._id || project.slug} className="project-card reveal is-visible">
                   <div className={`project-thumb thumb-${project.thumbVariant || 'pulse'}`}>
                     {project.thumbnailUrl ? (
-                      <img src={project.thumbnailUrl} alt={project.title} className="project-thumb-img" />
+                      <img
+                        src={project.thumbnailUrl}
+                        alt={project.title}
+                        className="project-thumb-img"
+                        loading="lazy"
+                        decoding="async"
+                      />
                     ) : (
                       <ThumbMockup variant={project.thumbVariant || 'pulse'} />
                     )}

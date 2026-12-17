@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Router } from 'express';
-import mongoose from 'mongoose';
 import { rateLimit } from 'express-rate-limit';
+import { query } from '../config/db.js';
 import { requireAdmin } from '../middleware/auth.js';
 import { UPLOADS_DIR, uploadImageMiddleware, uploadResumeMiddleware } from '../middleware/upload.js';
 import { AdminUser } from '../models/AdminUser.js';
@@ -14,6 +14,7 @@ import { EmailReply } from '../models/EmailReply.js';
 import { Media } from '../models/Media.js';
 import { DEFAULT_PROFILE, DEFAULT_SITE_SETTINGS } from '../data/defaultPortfolio.js';
 import { getEmailConfigStatus, sendClientReplyEmail, verifySmtpConnection } from '../services/emailService.js';
+import { invalidatePortfolioCache } from '../services/portfolioCache.js';
 import { isValidEmail, sanitizeText, sanitizeUrl, slugify } from '../utils/validators.js';
 
 const router = Router();
@@ -29,12 +30,10 @@ const adminLimiter = rateLimit({
 router.use(adminLimiter);
 router.use(requireAdmin);
 
-function isValidObjectId(id) {
-  return mongoose.Types.ObjectId.isValid(id);
-}
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-function escapeRegex(value) {
-  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function isValidUuid(id) {
+  return typeof id === 'string' && UUID_REGEX.test(id);
 }
 
 const VALID_PROJECT_CATEGORIES = ['web-app', 'ui-ux', 'api', 'mobile', 'other'];
@@ -66,7 +65,7 @@ function parseStringArray(input, maxItems = 30, maxLen = 180) {
 }
 
 // ============================================================================
-// 1. OVERVIEW / ANALYTICS
+// 1. OVERVIEW / ANALYTICS (single-pass PostgreSQL conditional aggregations)
 // ============================================================================
 router.get('/overview', async (_req, res, next) => {
   try {
@@ -76,91 +75,125 @@ router.get('/overview', async (_req, res, next) => {
     sixMonthsAgo.setHours(0, 0, 0, 0);
 
     const [
-      totalProjects,
-      publishedProjects,
-      featuredProjects,
-      totalInquiries,
-      unreadInquiries,
-      repliedInquiries,
-      pendingInquiries,
-      contactedInquiries,
-      convertedInquiries,
-      sentEmails,
-      failedEmails,
-      projectsByCategoryAgg,
-      inquiriesByMonthAgg,
-      recentInquiries,
-      recentProjects
+      projectStatsRes,
+      inquiryStatsRes,
+      emailStatsRes,
+      projectsByCategoryRes,
+      inquiriesByMonthRes,
+      recentInquiriesRes,
+      recentProjectsRes
     ] = await Promise.all([
-      Project.countDocuments(),
-      Project.countDocuments({ published: true }),
-      Project.countDocuments({ featured: true }),
-      Message.countDocuments(),
-      Message.countDocuments({ isRead: false }),
-      Message.countDocuments({ replyStatus: 'replied' }),
-      Message.countDocuments({ status: 'pending' }),
-      Message.countDocuments({ status: 'contacted' }),
-      Message.countDocuments({ status: 'converted' }),
-      EmailReply.countDocuments({ status: 'sent' }),
-      EmailReply.countDocuments({ status: 'failed' }),
-      Project.aggregate([{ $group: { _id: '$category', count: { $sum: 1 } } }]),
-      Message.aggregate([
-        { $match: { createdAt: { $gte: sixMonthsAgo } } },
-        {
-          $group: {
-            _id: {
-              year: { $year: '$createdAt' },
-              month: { $month: '$createdAt' }
-            },
-            inquiries: { $sum: 1 },
-            replied: {
-              $sum: { $cond: [{ $eq: ['$replyStatus', 'replied'] }, 1, 0] }
-            }
-          }
-        },
-        { $sort: { '_id.year': 1, '_id.month': 1 } }
-      ]),
-      Message.find()
-        .sort({ createdAt: -1 })
-        .limit(5)
-        .select('name email subject company isRead status replyStatus createdAt')
-        .lean(),
-      Project.find()
-        .sort({ updatedAt: -1 })
-        .limit(5)
-        .select('title slug category categoryLabel featured published thumbnailUrl thumbVariant updatedAt')
-        .lean()
+      query(`
+        SELECT
+          COUNT(*)::int AS total_projects,
+          COUNT(*) FILTER (WHERE published = TRUE)::int AS published_projects,
+          COUNT(*) FILTER (WHERE featured = TRUE)::int AS featured_projects
+        FROM projects
+      `),
+      query(`
+        SELECT
+          COUNT(*)::int AS total_inquiries,
+          COUNT(*) FILTER (WHERE is_read = FALSE)::int AS unread_inquiries,
+          COUNT(*) FILTER (WHERE reply_status = 'replied')::int AS replied_inquiries,
+          COUNT(*) FILTER (WHERE status = 'pending')::int AS pending_inquiries,
+          COUNT(*) FILTER (WHERE status = 'contacted')::int AS contacted_inquiries,
+          COUNT(*) FILTER (WHERE status = 'converted')::int AS converted_inquiries
+        FROM messages
+      `),
+      query(`
+        SELECT
+          COUNT(*) FILTER (WHERE status = 'sent')::int AS sent_emails,
+          COUNT(*) FILTER (WHERE status = 'failed')::int AS failed_emails
+        FROM email_replies
+      `),
+      query(`
+        SELECT category, COUNT(*)::int AS count
+        FROM projects
+        GROUP BY category
+      `),
+      query(
+        `
+        SELECT
+          EXTRACT(YEAR FROM created_at)::int AS year,
+          EXTRACT(MONTH FROM created_at)::int AS month,
+          COUNT(*)::int AS inquiries,
+          COUNT(*) FILTER (WHERE reply_status = 'replied')::int AS replied
+        FROM messages
+        WHERE created_at >= $1
+        GROUP BY 1, 2
+        ORDER BY 1 ASC, 2 ASC
+      `,
+        [sixMonthsAgo]
+      ),
+      query(`
+        SELECT id, name, email, subject, company, is_read, status, reply_status, created_at
+        FROM messages
+        ORDER BY created_at DESC
+        LIMIT 5
+      `),
+      query(`
+        SELECT id, title, slug, category, category_label, featured, published, thumbnail_url, thumb_variant, updated_at
+        FROM projects
+        ORDER BY updated_at DESC
+        LIMIT 5
+      `)
     ]);
 
+    const pStats = projectStatsRes.rows[0];
+    const iStats = inquiryStatsRes.rows[0];
+    const eStats = emailStatsRes.rows[0];
     const emailStatus = getEmailConfigStatus();
 
     return res.json({
       ok: true,
       stats: {
-        totalProjects,
-        publishedProjects,
-        featuredProjects,
-        totalInquiries,
-        unreadInquiries,
-        repliedInquiries,
-        pendingInquiries,
-        contactedInquiries,
-        convertedInquiries,
-        sentEmails,
-        failedEmails
+        totalProjects: pStats.total_projects,
+        publishedProjects: pStats.published_projects,
+        featuredProjects: pStats.featured_projects,
+        totalInquiries: iStats.total_inquiries,
+        unreadInquiries: iStats.unread_inquiries,
+        repliedInquiries: iStats.replied_inquiries,
+        pendingInquiries: iStats.pending_inquiries,
+        contactedInquiries: iStats.contacted_inquiries,
+        convertedInquiries: iStats.converted_inquiries,
+        sentEmails: eStats.sent_emails,
+        failedEmails: eStats.failed_emails
       },
-      projectsByCategory: projectsByCategoryAgg.map((row) => ({
-        category: row._id,
+      projectsByCategory: projectsByCategoryRes.rows.map((row) => ({
+        category: row.category,
         count: row.count
       })),
-      inquiriesByMonth: inquiriesByMonthAgg.map((row) => ({
-        year: row._id.year,
-        month: row._id.month,
+      inquiriesByMonth: inquiriesByMonthRes.rows.map((row) => ({
+        year: row.year,
+        month: row.month,
         inquiries: row.inquiries,
         replied: row.replied
       })),
-      recentInquiries,
-      recentProjects,
+      recentInquiries: recentInquiriesRes.rows.map((r) => ({
+        id: r.id,
+        _id: r.id,
+        name: r.name,
+        email: r.email,
+        subject: r.subject,
+        company: r.company,
+        isRead: Boolean(r.is_read),
+        status: r.status,
+        replyStatus: r.reply_status,
+        createdAt: r.created_at
+      })),
+      recentProjects: recentProjectsRes.rows.map((r) => ({
+        id: r.id,
+        _id: r.id,
+        title: r.title,
+        slug: r.slug,
+        category: r.category,
+        categoryLabel: r.category_label,
+        featured: Boolean(r.featured),
+        published: Boolean(r.published),
+        thumbnailUrl: r.thumbnail_url,
+        thumbVariant: r.thumb_variant,
+        updatedAt: r.updated_at
+      })),
       emailConfigured: emailStatus.configured
     });
   } catch (err) {
@@ -173,26 +206,14 @@ router.get('/overview', async (_req, res, next) => {
 // ============================================================================
 router.get('/projects', async (req, res, next) => {
   try {
-    const filter = {};
     const { search, category, published, featured } = req.query;
 
-    if (typeof category === 'string' && VALID_PROJECT_CATEGORIES.includes(category)) {
-      filter.category = category;
-    }
-    if (published === 'true' || published === 'false') {
-      filter.published = published === 'true';
-    }
-    if (featured === 'true' || featured === 'false') {
-      filter.featured = featured === 'true';
-    }
-    if (typeof search === 'string' && search.trim()) {
-      const regex = new RegExp(escapeRegex(search.trim()), 'i');
-      filter.$or = [{ title: regex }, { shortDescription: regex }, { techStack: regex }];
-    }
-
-    const projects = await Project.find(filter)
-      .sort({ featured: -1, order: 1, createdAt: -1 })
-      .lean();
+    const projects = await Project.findAdmin({
+      category: typeof category === 'string' && VALID_PROJECT_CATEGORIES.includes(category) ? category : undefined,
+      published: published === 'true' ? true : published === 'false' ? false : undefined,
+      featured: featured === 'true' ? true : featured === 'false' ? false : undefined,
+      search: typeof search === 'string' && search.trim() ? search.trim() : undefined
+    });
 
     return res.json({ ok: true, projects });
   } catch (err) {
@@ -201,13 +222,12 @@ router.get('/projects', async (req, res, next) => {
 });
 
 async function buildUniqueSlug(desiredSlug, excludeId = null) {
-  let base = slugify(desiredSlug) || `project-${Date.now()}`;
+  const base = slugify(desiredSlug) || `project-${Date.now()}`;
   let candidate = base;
   let counter = 1;
 
   while (true) {
-    const query = excludeId ? { slug: candidate, _id: { $ne: excludeId } } : { slug: candidate };
-    const exists = await Project.exists(query);
+    const exists = await Project.slugExists(candidate, excludeId);
     if (!exists) return candidate;
     counter += 1;
     candidate = `${base}-${counter}`;
@@ -226,13 +246,13 @@ function validateAndNormalizeProject(body) {
   if (title.length < 2) errors.title = 'Project title must be at least 2 characters.';
   if (shortDescription.length < 10) errors.shortDescription = 'Short description must be at least 10 characters.';
 
-  const thumbnailUrl = sanitizeUrl(body?.thumbnailUrl);
+  const thumbnailUrl = sanitizeUrl(body?.thumbnailUrl, { allowHash: false });
   if (body?.thumbnailUrl && !thumbnailUrl) {
     errors.thumbnailUrl = 'Thumbnail URL must be a valid http(s) or uploaded image path.';
   }
 
   const rawImages = Array.isArray(body?.images) ? body.images : [];
-  const images = rawImages.map((u) => sanitizeUrl(u)).filter(Boolean).slice(0, 12);
+  const images = rawImages.map((u) => sanitizeUrl(u, { allowHash: false })).filter(Boolean).slice(0, 12);
 
   const liveUrl = sanitizeUrl(body?.liveUrl, { allowHash: false });
   if (body?.liveUrl && !liveUrl) {
@@ -295,6 +315,7 @@ router.post('/projects', async (req, res, next) => {
 
     const slug = await buildUniqueSlug(req.body?.slug || data.title);
     const project = await Project.create({ ...data, slug });
+    invalidatePortfolioCache();
     return res.status(201).json({ ok: true, project });
   } catch (err) {
     next(err);
@@ -303,7 +324,7 @@ router.post('/projects', async (req, res, next) => {
 
 router.put('/projects/:id', async (req, res, next) => {
   try {
-    if (!isValidObjectId(req.params.id)) {
+    if (!isValidUuid(req.params.id)) {
       return res.status(400).json({ ok: false, message: 'Invalid project ID.' });
     }
 
@@ -317,11 +338,11 @@ router.put('/projects/:id', async (req, res, next) => {
       return res.status(400).json({ ok: false, message: 'Validation failed.', errors });
     }
 
-    const slug = await buildUniqueSlug(req.body?.slug || existing.slug || data.title, existing._id);
-    Object.assign(existing, data, { slug });
-    await existing.save();
+    const slug = await buildUniqueSlug(req.body?.slug || existing.slug || data.title, existing.id);
+    const project = await Project.updateById(existing.id, { ...data, slug });
+    invalidatePortfolioCache();
 
-    return res.json({ ok: true, project: existing });
+    return res.json({ ok: true, project });
   } catch (err) {
     next(err);
   }
@@ -329,7 +350,7 @@ router.put('/projects/:id', async (req, res, next) => {
 
 router.patch('/projects/:id/toggle', async (req, res, next) => {
   try {
-    if (!isValidObjectId(req.params.id)) {
+    if (!isValidUuid(req.params.id)) {
       return res.status(400).json({ ok: false, message: 'Invalid project ID.' });
     }
 
@@ -338,14 +359,12 @@ router.patch('/projects/:id/toggle', async (req, res, next) => {
       return res.status(400).json({ ok: false, message: 'Field must be "published" or "featured".' });
     }
 
-    const project = await Project.findById(req.params.id);
+    const project = await Project.toggleField(req.params.id, field);
     if (!project) {
       return res.status(404).json({ ok: false, message: 'Project not found.' });
     }
 
-    project[field] = !project[field];
-    await project.save();
-
+    invalidatePortfolioCache();
     return res.json({ ok: true, project });
   } catch (err) {
     next(err);
@@ -354,15 +373,16 @@ router.patch('/projects/:id/toggle', async (req, res, next) => {
 
 router.delete('/projects/:id', async (req, res, next) => {
   try {
-    if (!isValidObjectId(req.params.id)) {
+    if (!isValidUuid(req.params.id)) {
       return res.status(400).json({ ok: false, message: 'Invalid project ID.' });
     }
 
-    const deleted = await Project.findByIdAndDelete(req.params.id);
+    const deleted = await Project.deleteById(req.params.id);
     if (!deleted) {
       return res.status(404).json({ ok: false, message: 'Project not found.' });
     }
 
+    invalidatePortfolioCache();
     return res.json({ ok: true, message: 'Project deleted.' });
   } catch (err) {
     next(err);
@@ -388,7 +408,7 @@ router.post('/upload/image', (req, res, next) => {
         ? req.body.category
         : 'project';
 
-      const docs = await Media.insertMany(
+      const docs = await Media.createMany(
         files.map((file) => ({
           filename: file.filename,
           originalName: sanitizeText(file.originalname, 200),
@@ -396,14 +416,14 @@ router.post('/upload/image', (req, res, next) => {
           size: file.size,
           url: `/uploads/${file.filename}`,
           category,
-          uploadedBy: req.admin._id
+          uploadedBy: req.admin.id
         }))
       );
 
       return res.status(201).json({
         ok: true,
         files: docs.map((d) => ({
-          id: d._id,
+          id: d.id,
           url: d.url,
           filename: d.filename,
           originalName: d.originalName,
@@ -436,13 +456,13 @@ router.post('/upload/resume', (req, res, next) => {
         size: file.size,
         url: `/uploads/${file.filename}`,
         category: 'resume',
-        uploadedBy: req.admin._id
+        uploadedBy: req.admin.id
       });
 
       return res.status(201).json({
         ok: true,
         file: {
-          id: doc._id,
+          id: doc.id,
           url: doc.url,
           filename: doc.filename,
           originalName: doc.originalName,
@@ -457,7 +477,7 @@ router.post('/upload/resume', (req, res, next) => {
 
 router.get('/media', async (_req, res, next) => {
   try {
-    const items = await Media.find().sort({ createdAt: -1 }).limit(100).lean();
+    const items = await Media.findRecent(100);
     return res.json({ ok: true, media: items });
   } catch (err) {
     next(err);
@@ -466,11 +486,11 @@ router.get('/media', async (_req, res, next) => {
 
 router.delete('/media/:id', async (req, res, next) => {
   try {
-    if (!isValidObjectId(req.params.id)) {
+    if (!isValidUuid(req.params.id)) {
       return res.status(400).json({ ok: false, message: 'Invalid media ID.' });
     }
 
-    const media = await Media.findByIdAndDelete(req.params.id);
+    const media = await Media.deleteById(req.params.id);
     if (!media) {
       return res.status(404).json({ ok: false, message: 'Media record not found.' });
     }
@@ -490,7 +510,7 @@ router.delete('/media/:id', async (req, res, next) => {
 // ============================================================================
 router.get('/content', async (_req, res, next) => {
   try {
-    let settings = await SiteSettings.findOne({ key: 'main' }).lean();
+    let settings = await SiteSettings.findMain();
     if (!settings) {
       settings = await SiteSettings.create(DEFAULT_SITE_SETTINGS);
     }
@@ -503,6 +523,7 @@ router.get('/content', async (_req, res, next) => {
 router.put('/content', async (req, res, next) => {
   try {
     const body = req.body || {};
+    const existingSettings = await SiteSettings.findMain();
     const update = {
       siteTitle: sanitizeText(body.siteTitle, 140) || DEFAULT_SITE_SETTINGS.siteTitle,
       siteDescription: sanitizeText(body.siteDescription, 500),
@@ -612,15 +633,17 @@ router.put('/content', async (req, res, next) => {
         .filter((l) => l.label && l.url)
         .slice(0, 8),
 
-      emailSignature: sanitizeText(body.emailSignature, 500),
-      notifyOnInquiry: body.notifyOnInquiry === undefined ? true : Boolean(body.notifyOnInquiry)
+      emailSignature:
+        body.emailSignature === undefined
+          ? existingSettings?.emailSignature ?? DEFAULT_SITE_SETTINGS.emailSignature
+          : sanitizeText(body.emailSignature, 500),
+      notifyOnInquiry:
+        body.notifyOnInquiry === undefined
+          ? existingSettings?.notifyOnInquiry ?? true
+          : Boolean(body.notifyOnInquiry)
     };
 
-    const settings = await SiteSettings.findOneAndUpdate(
-      { key: 'main' },
-      { $set: update },
-      { new: true, upsert: true, setDefaultsOnInsert: true }
-    ).lean();
+    const settings = await SiteSettings.upsertMain(update);
 
     // Keep overlapping fields in Profile synced when changed from Website Content
     const profileSync = {};
@@ -631,9 +654,10 @@ router.put('/content', async (req, res, next) => {
     if (body.socialLinks !== undefined) profileSync.socialLinks = update.socialLinks;
 
     if (Object.keys(profileSync).length > 0) {
-      await Profile.findOneAndUpdate({ key: 'main' }, { $set: profileSync });
+      await Profile.patchMain(profileSync);
     }
 
+    invalidatePortfolioCache();
     return res.json({ ok: true, settings });
   } catch (err) {
     next(err);
@@ -645,7 +669,7 @@ router.put('/content', async (req, res, next) => {
 // ============================================================================
 router.get('/profile', async (req, res, next) => {
   try {
-    let profile = await Profile.findOne({ key: 'main' }).lean();
+    let profile = await Profile.findMain();
     if (!profile) {
       profile = await Profile.create(DEFAULT_PROFILE);
     }
@@ -676,12 +700,12 @@ router.put('/profile', async (req, res, next) => {
       return res.status(400).json({ ok: false, message: 'Please provide a valid email address.' });
     }
 
-    const avatarUrl = sanitizeUrl(body.avatarUrl);
+    const avatarUrl = sanitizeUrl(body.avatarUrl, { allowHash: false });
     if (body.avatarUrl && !avatarUrl) {
       return res.status(400).json({ ok: false, message: 'Invalid profile picture URL.' });
     }
 
-    const resumeUrl = sanitizeUrl(body.resumeUrl);
+    const resumeUrl = sanitizeUrl(body.resumeUrl, { allowHash: false });
     if (body.resumeUrl && !resumeUrl) {
       return res.status(400).json({ ok: false, message: 'Invalid resume URL.' });
     }
@@ -714,27 +738,17 @@ router.put('/profile', async (req, res, next) => {
       resumeOriginalName: sanitizeText(body.resumeOriginalName, 200)
     };
 
-    const profile = await Profile.findOneAndUpdate(
-      { key: 'main' },
-      { $set: update },
-      { new: true, upsert: true, setDefaultsOnInsert: true }
-    ).lean();
+    const profile = await Profile.upsertMain(update);
+    await AdminUser.updateName(req.admin.id, name);
+    await SiteSettings.patchMain({
+      contactEmail: update.email,
+      contactPhone: update.phone,
+      contactLocation: update.location,
+      socialLinks: update.socialLinks,
+      resumeUrl: update.resumeUrl
+    });
 
-    await AdminUser.findByIdAndUpdate(req.admin._id, { name });
-
-    await SiteSettings.findOneAndUpdate(
-      { key: 'main' },
-      {
-        $set: {
-          contactEmail: update.email,
-          contactPhone: update.phone,
-          contactLocation: update.location,
-          socialLinks: update.socialLinks,
-          resumeUrl: update.resumeUrl
-        }
-      }
-    );
-
+    invalidatePortfolioCache();
     return res.json({ ok: true, profile });
   } catch (err) {
     next(err);
@@ -750,45 +764,30 @@ router.get('/inquiries', async (req, res, next) => {
     const page = Math.max(1, Number(req.query.page) || 1);
     const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 25));
 
-    const filter = {};
-    if (typeof status === 'string' && ['pending', 'contacted', 'converted', 'archived'].includes(status)) {
-      filter.status = status;
+    let parsedDateFrom = null;
+    let parsedDateTo = null;
+    if (dateFrom) {
+      const d = new Date(dateFrom);
+      if (!Number.isNaN(d.getTime())) parsedDateFrom = d;
     }
-    if (isRead === 'true' || isRead === 'false') {
-      filter.isRead = isRead === 'true';
-    }
-    if (typeof replyStatus === 'string' && ['not_replied', 'replied', 'failed'].includes(replyStatus)) {
-      filter.replyStatus = replyStatus;
-    }
-    if (dateFrom || dateTo) {
-      filter.createdAt = {};
-      if (dateFrom) {
-        const dFrom = new Date(dateFrom);
-        if (!Number.isNaN(dFrom.getTime())) filter.createdAt.$gte = dFrom;
+    if (dateTo) {
+      const d = new Date(dateTo);
+      if (!Number.isNaN(d.getTime())) {
+        d.setHours(23, 59, 59, 999);
+        parsedDateTo = d;
       }
-      if (dateTo) {
-        const dTo = new Date(dateTo);
-        if (!Number.isNaN(dTo.getTime())) {
-          dTo.setHours(23, 59, 59, 999);
-          filter.createdAt.$lte = dTo;
-        }
-      }
-      if (Object.keys(filter.createdAt).length === 0) delete filter.createdAt;
-    }
-    if (typeof search === 'string' && search.trim()) {
-      const regex = new RegExp(escapeRegex(search.trim()), 'i');
-      filter.$or = [{ name: regex }, { email: regex }, { subject: regex }, { company: regex }];
     }
 
-    const [inquiries, total, unreadCount] = await Promise.all([
-      Message.find(filter)
-        .sort({ createdAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .lean(),
-      Message.countDocuments(filter),
-      Message.countDocuments({ isRead: false })
-    ]);
+    const { inquiries, total, unreadCount } = await Message.findPaged({
+      status: typeof status === 'string' && ['pending', 'contacted', 'converted', 'archived'].includes(status) ? status : undefined,
+      isRead: isRead === 'true' ? true : isRead === 'false' ? false : undefined,
+      replyStatus: typeof replyStatus === 'string' && ['not_replied', 'replied', 'failed'].includes(replyStatus) ? replyStatus : undefined,
+      dateFrom: parsedDateFrom,
+      dateTo: parsedDateTo,
+      search: typeof search === 'string' && search.trim() ? search.trim() : undefined,
+      page,
+      limit
+    });
 
     return res.json({
       ok: true,
@@ -805,19 +804,16 @@ router.get('/inquiries', async (req, res, next) => {
 
 router.get('/inquiries/:id', async (req, res, next) => {
   try {
-    if (!isValidObjectId(req.params.id)) {
+    if (!isValidUuid(req.params.id)) {
       return res.status(400).json({ ok: false, message: 'Invalid inquiry ID.' });
     }
 
-    const inquiry = await Message.findById(req.params.id).lean();
+    const inquiry = await Message.findById(req.params.id);
     if (!inquiry) {
       return res.status(404).json({ ok: false, message: 'Inquiry not found.' });
     }
 
-    const replies = await EmailReply.find({ inquiryId: inquiry._id })
-      .sort({ createdAt: -1 })
-      .lean();
-
+    const replies = await EmailReply.findByInquiryId(inquiry.id);
     return res.json({ ok: true, inquiry, replies });
   } catch (err) {
     next(err);
@@ -826,7 +822,7 @@ router.get('/inquiries/:id', async (req, res, next) => {
 
 router.patch('/inquiries/:id', async (req, res, next) => {
   try {
-    if (!isValidObjectId(req.params.id)) {
+    if (!isValidUuid(req.params.id)) {
       return res.status(400).json({ ok: false, message: 'Invalid inquiry ID.' });
     }
 
@@ -842,12 +838,7 @@ router.patch('/inquiries/:id', async (req, res, next) => {
       return res.status(400).json({ ok: false, message: 'No valid update fields provided.' });
     }
 
-    const inquiry = await Message.findByIdAndUpdate(
-      req.params.id,
-      { $set: updates },
-      { new: true }
-    ).lean();
-
+    const inquiry = await Message.updateFields(req.params.id, updates);
     if (!inquiry) {
       return res.status(404).json({ ok: false, message: 'Inquiry not found.' });
     }
@@ -860,16 +851,15 @@ router.patch('/inquiries/:id', async (req, res, next) => {
 
 router.delete('/inquiries/:id', async (req, res, next) => {
   try {
-    if (!isValidObjectId(req.params.id)) {
+    if (!isValidUuid(req.params.id)) {
       return res.status(400).json({ ok: false, message: 'Invalid inquiry ID.' });
     }
 
-    const deleted = await Message.findByIdAndDelete(req.params.id);
+    const deleted = await Message.deleteById(req.params.id);
     if (!deleted) {
       return res.status(404).json({ ok: false, message: 'Inquiry not found.' });
     }
 
-    await EmailReply.deleteMany({ inquiryId: req.params.id });
     return res.json({ ok: true, message: 'Inquiry deleted.' });
   } catch (err) {
     next(err);
@@ -890,7 +880,7 @@ router.post('/email-verify', async (_req, res) => {
 
 router.post('/inquiries/:id/reply', async (req, res, next) => {
   try {
-    if (!isValidObjectId(req.params.id)) {
+    if (!isValidUuid(req.params.id)) {
       return res.status(400).json({ ok: false, message: 'Invalid inquiry ID.' });
     }
 
@@ -913,7 +903,7 @@ router.post('/inquiries/:id/reply', async (req, res, next) => {
 
     // Prevent accidental duplicate submissions
     if (idempotencyKey) {
-      const existing = await EmailReply.findOne({ idempotencyKey }).lean();
+      const existing = await EmailReply.findByIdempotencyKey(idempotencyKey);
       if (existing) {
         return res.status(existing.status === 'sent' ? 200 : 409).json({
           ok: existing.status === 'sent',
@@ -927,7 +917,7 @@ router.post('/inquiries/:id/reply', async (req, res, next) => {
       }
     }
 
-    const settings = await SiteSettings.findOne({ key: 'main' }).lean();
+    const settings = await SiteSettings.findMain();
     const signature = settings?.emailSignature || DEFAULT_SITE_SETTINGS.emailSignature;
     const portfolioTitle = settings?.siteTitle || DEFAULT_SITE_SETTINGS.siteTitle;
 
@@ -942,7 +932,7 @@ router.post('/inquiries/:id/reply', async (req, res, next) => {
     });
 
     const replyRecord = await EmailReply.create({
-      inquiryId: inquiry._id,
+      inquiryId: inquiry.id,
       toEmail: inquiry.email,
       toName: inquiry.name,
       subject,
@@ -953,28 +943,28 @@ router.post('/inquiries/:id/reply', async (req, res, next) => {
       providerMessageId: sendResult.messageId || '',
       errorMessage: sendResult.error || '',
       idempotencyKey: idempotencyKey || undefined,
-      sentBy: req.admin._id,
+      sentBy: req.admin.id,
       sentAt: new Date()
     });
 
-    inquiry.isRead = true;
+    const inquiryUpdates = { isRead: true };
     if (sendResult.ok) {
-      inquiry.replyStatus = 'replied';
-      inquiry.lastRepliedAt = new Date();
+      inquiryUpdates.replyStatus = 'replied';
+      inquiryUpdates.lastRepliedAt = new Date();
       if (inquiry.status === 'pending') {
-        inquiry.status = 'contacted';
+        inquiryUpdates.status = 'contacted';
       }
     } else if (inquiry.replyStatus !== 'replied') {
-      inquiry.replyStatus = 'failed';
+      inquiryUpdates.replyStatus = 'failed';
     }
-    await inquiry.save();
+    const updatedInquiry = await Message.updateFields(inquiry.id, inquiryUpdates);
 
     if (!sendResult.ok) {
       return res.status(sendResult.configured ? 502 : 503).json({
         ok: false,
         configured: sendResult.configured,
         reply: replyRecord,
-        inquiry,
+        inquiry: updatedInquiry,
         message: sendResult.error
       });
     }
@@ -983,7 +973,7 @@ router.post('/inquiries/:id/reply', async (req, res, next) => {
       ok: true,
       configured: true,
       reply: replyRecord,
-      inquiry,
+      inquiry: updatedInquiry,
       message: `Email reply successfully delivered to ${inquiry.email}.`
     });
   } catch (err) {
@@ -994,20 +984,11 @@ router.post('/inquiries/:id/reply', async (req, res, next) => {
 router.get('/emails', async (req, res, next) => {
   try {
     const { status, search } = req.query;
-    const filter = {};
-    if (status === 'sent' || status === 'failed') {
-      filter.status = status;
-    }
-    if (typeof search === 'string' && search.trim()) {
-      const regex = new RegExp(escapeRegex(search.trim()), 'i');
-      filter.$or = [{ toEmail: regex }, { toName: regex }, { subject: regex }];
-    }
-
-    const emails = await EmailReply.find(filter)
-      .sort({ createdAt: -1 })
-      .limit(100)
-      .populate('inquiryId', 'name email subject status')
-      .lean();
+    const emails = await EmailReply.findRecent({
+      status: status === 'sent' || status === 'failed' ? status : undefined,
+      search: typeof search === 'string' && search.trim() ? search.trim() : undefined,
+      limit: 100
+    });
 
     const emailStatus = getEmailConfigStatus();
     return res.json({ ok: true, emails, emailConfig: emailStatus });

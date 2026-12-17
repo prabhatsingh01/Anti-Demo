@@ -14,15 +14,15 @@ if (!fs.existsSync(UPLOADS_DIR)) {
 }
 
 const IMAGE_TYPES = {
-  'image/jpeg': '.jpg',
-  'image/jpg': '.jpg',
-  'image/png': '.png',
-  'image/webp': '.webp',
-  'image/gif': '.gif'
+  'image/jpeg': ['.jpg', '.jpeg'],
+  'image/jpg': ['.jpg', '.jpeg'],
+  'image/png': ['.png'],
+  'image/webp': ['.webp'],
+  'image/gif': ['.gif']
 };
 
 const RESUME_TYPES = {
-  'application/pdf': '.pdf'
+  'application/pdf': ['.pdf']
 };
 
 function createStorage(allowedMap) {
@@ -34,20 +34,22 @@ function createStorage(allowedMap) {
       cb(null, UPLOADS_DIR);
     },
     filename: (_req, file, cb) => {
-      const ext = allowedMap[file.mimetype] || path.extname(file.originalname).toLowerCase();
+      const allowedExts = allowedMap[file.mimetype];
+      const rawExt = path.extname(file.originalname || '').toLowerCase();
+      const ext = (allowedExts && allowedExts.includes(rawExt) ? rawExt : allowedExts?.[0]) || rawExt;
       cb(null, `${crypto.randomUUID()}${ext}`);
     }
   });
 }
 
 function createFileFilter(allowedMap, label) {
+  const uniqueExts = [...new Set(Object.values(allowedMap).flat())];
   return (_req, file, cb) => {
     const ext = path.extname(file.originalname || '').toLowerCase();
-    const expectedExt = allowedMap[file.mimetype];
-    const validExtensions = Object.values(allowedMap);
+    const allowedExts = allowedMap[file.mimetype];
 
-    if (!expectedExt || !validExtensions.includes(ext)) {
-      cb(new Error(`Unsupported ${label} file type. Allowed: ${validExtensions.join(', ')}`));
+    if (!allowedExts || !allowedExts.includes(ext)) {
+      cb(new Error(`Unsupported ${label} file type. Allowed: ${uniqueExts.join(', ')}`));
       return;
     }
     cb(null, true);

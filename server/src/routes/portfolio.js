@@ -5,30 +5,50 @@ import { SiteSettings } from '../models/SiteSettings.js';
 import { Project } from '../models/Project.js';
 import { DEFAULT_PROFILE, DEFAULT_SITE_SETTINGS } from '../data/defaultPortfolio.js';
 import { DEFAULT_PROJECTS } from '../data/defaultProjects.js';
+import { getCachedPortfolio, setCachedPortfolio } from '../services/portfolioCache.js';
 
 const router = Router();
 
-router.get('/', async (_req, res, next) => {
+function toPublicSettings(settings) {
+  if (!settings) return settings;
+  const { emailSignature: _sig, notifyOnInquiry: _notify, ...publicFields } = settings;
+  return publicFields;
+}
+
+router.get('/', async (req, res, next) => {
   try {
     if (getDbStatus()) {
-      const [profile, settings, projects] = await Promise.all([
-        Profile.findOne({ key: 'main' }).lean(),
-        SiteSettings.findOne({ key: 'main' }).lean(),
-        Project.find({ published: true }).sort({ featured: -1, order: 1, createdAt: -1 }).lean()
-      ]);
+      let cached = getCachedPortfolio();
+      if (!cached) {
+        const [profile, settings, projects] = await Promise.all([
+          Profile.findMain(),
+          SiteSettings.findMain(),
+          Project.findPublished()
+        ]);
 
-      return res.json({
-        source: 'mongodb',
-        profile: profile || DEFAULT_PROFILE,
-        settings: settings || DEFAULT_SITE_SETTINGS,
-        projects
-      });
+        cached = setCachedPortfolio({
+          source: 'postgresql',
+          profile: profile || DEFAULT_PROFILE,
+          settings: toPublicSettings(settings || DEFAULT_SITE_SETTINGS),
+          projects
+        });
+      }
+
+      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+      res.setHeader('ETag', cached.etag);
+
+      if (req.headers['if-none-match'] === cached.etag) {
+        return res.status(304).end();
+      }
+
+      return res.json(cached.payload);
     }
 
+    res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
     return res.json({
       source: 'seed-fallback',
       profile: DEFAULT_PROFILE,
-      settings: DEFAULT_SITE_SETTINGS,
+      settings: toPublicSettings(DEFAULT_SITE_SETTINGS),
       projects: DEFAULT_PROJECTS
     });
   } catch (err) {

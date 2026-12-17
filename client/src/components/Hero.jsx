@@ -135,12 +135,12 @@ export default function Hero({ profile = PROFILE, settings = DEFAULT_SITE_SETTIN
                 <span className="dot yellow" />
                 <span className="dot green" />
               </div>
-              <span className="code-filename">mern.stack.js</span>
+              <span className="code-filename">pern.stack.js</span>
             </div>
             <pre className="code-body">
               <code>
                 <span className="tok-kw">const</span> <span className="tok-var">stack</span> <span className="tok-op">=</span> {'{\n'}
-                {'  '}<span className="tok-prop">database</span>: <span className="tok-str">&quot;MongoDB + Mongoose&quot;</span>,{'\n'}
+                {'  '}<span className="tok-prop">database</span>: <span className="tok-str">&quot;PostgreSQL + pg Pool&quot;</span>,{'\n'}
                 {'  '}<span className="tok-prop">backend</span>: <span className="tok-str">&quot;Node.js + Express&quot;</span>,{'\n'}
                 {'  '}<span className="tok-prop">frontend</span>: <span className="tok-str">&quot;React 18 + Vite&quot;</span>,{'\n'}
                 {'  '}<span className="tok-fn">ship</span>: (<span className="tok-var">idea</span>) <span className="tok-op">=&gt;</span> <span className="tok-str">{'`Full-stack ${idea}`'}</span>{'\n'}
@@ -150,10 +150,10 @@ export default function Hero({ profile = PROFILE, settings = DEFAULT_SITE_SETTIN
             <div className="code-card-footer">
               <span className="status-pill">
                 <span className="status-dot" aria-hidden="true" />
-                MERN API Connected
+                PERN API Connected
               </span>
               <div className="mini-stack" aria-label="Core technologies">
-                <span>Mongo</span>
+                <span>Postgres</span>
                 <span>Express</span>
                 <span>React</span>
                 <span>Node</span>

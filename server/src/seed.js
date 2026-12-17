@@ -1,21 +1,21 @@
 import './config/env.js';
-import mongoose from 'mongoose';
-import { connectDB } from './config/db.js';
+import { closeDB, connectDB } from './config/db.js';
 import { ensureInitialData } from './services/bootstrapService.js';
 
 async function seed() {
   const connected = await connectDB();
   if (!connected) {
-    console.error('[seed] Cannot seed because MongoDB is not connected. Set MONGODB_URI first.');
+    console.error('[seed] Cannot seed because PostgreSQL is not connected. Set DATABASE_URL first.');
     process.exit(1);
   }
 
   await ensureInitialData({ forceProjects: true });
   console.log('[seed] Portfolio CMS database seed complete.');
-  await mongoose.disconnect();
+  await closeDB();
 }
 
-seed().catch((err) => {
+seed().catch(async (err) => {
   console.error('[seed] Failed:', err);
+  await closeDB();
   process.exit(1);
 });

@@ -90,7 +90,14 @@ export default function AdminLayout({ theme, onToggleTheme }) {
       <aside className={`adm-sidebar${sidebarOpen ? ' open' : ''}`} aria-label="Admin Navigation">
         <div className="adm-sidebar-brand">
           <div className="adm-brand-logo">
-            <span className="adm-brand-mark">PS</span>
+            <span className="adm-brand-mark">
+              {(admin?.name || 'PS')
+                .split(/\s+/)
+                .map((w) => w[0])
+                .join('')
+                .slice(0, 2)
+                .toUpperCase()}
+            </span>
             <div>
               <strong>Portfolio CMS</strong>
               <span>Admin Console</span>

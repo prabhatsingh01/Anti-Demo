@@ -4,45 +4,39 @@ import { AdminUser } from '../models/AdminUser.js';
 import { Profile } from '../models/Profile.js';
 import { SiteSettings } from '../models/SiteSettings.js';
 import { Project } from '../models/Project.js';
-import { Message } from '../models/Message.js';
+import { RevokedToken } from '../models/RevokedToken.js';
 import { DEFAULT_PROFILE, DEFAULT_SITE_SETTINGS } from '../data/defaultPortfolio.js';
 import { DEFAULT_PROJECTS } from '../data/defaultProjects.js';
+import { invalidatePortfolioCache } from './portfolioCache.js';
 
 export async function ensureInitialData({ forceProjects = false } = {}) {
   if (!getDbStatus()) return;
 
+  // Clean up expired revoked JWT tokens
+  await RevokedToken.purgeExpired().catch(() => {});
+
   // Ensure default profile singleton
-  const existingProfile = await Profile.findOne({ key: 'main' }).lean();
+  const existingProfile = await Profile.findMain();
   if (!existingProfile) {
     await Profile.create(DEFAULT_PROFILE);
-    console.log('[seed] Created default Profile document in MongoDB.');
+    console.log('[seed] Created default Profile record in PostgreSQL.');
   }
 
   // Ensure default site settings singleton
-  const existingSettings = await SiteSettings.findOne({ key: 'main' }).lean();
+  const existingSettings = await SiteSettings.findMain();
   if (!existingSettings) {
     await SiteSettings.create(DEFAULT_SITE_SETTINGS);
-    console.log('[seed] Created default SiteSettings document in MongoDB.');
+    console.log('[seed] Created default SiteSettings record in PostgreSQL.');
   }
 
   // Ensure initial projects if empty or forced
   const projectCount = await Project.countDocuments();
   if (projectCount === 0 || forceProjects) {
     for (const item of DEFAULT_PROJECTS) {
-      await Project.findOneAndUpdate(
-        { slug: item.slug },
-        forceProjects ? item : { $setOnInsert: item },
-        { upsert: true, new: true, setDefaultsOnInsert: true }
-      );
+      await Project.upsertBySlug(item, { overwrite: forceProjects });
     }
-    console.log(`[seed] Ensured ${DEFAULT_PROJECTS.length} portfolio projects in MongoDB.`);
+    console.log(`[seed] Ensured ${DEFAULT_PROJECTS.length} portfolio projects in PostgreSQL.`);
   }
-
-  // Backfill new CMS fields on any legacy MongoDB documents
-  await Project.updateMany({ published: { $exists: false } }, { $set: { published: true } });
-  await Message.updateMany({ isRead: { $exists: false } }, { $set: { isRead: false } });
-  await Message.updateMany({ status: { $exists: false } }, { $set: { status: 'pending' } });
-  await Message.updateMany({ replyStatus: { $exists: false } }, { $set: { replyStatus: 'not_replied' } });
 
   // Ensure initial admin user from environment variables
   const adminCount = await AdminUser.countDocuments();
@@ -66,4 +60,6 @@ export async function ensureInitialData({ forceProjects = false } = {}) {
       );
     }
   }
+
+  invalidatePortfolioCache();
 }

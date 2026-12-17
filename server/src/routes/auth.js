@@ -30,7 +30,7 @@ router.post('/login', loginLimiter, async (req, res, next) => {
     if (!getDbStatus()) {
       return res.status(503).json({
         ok: false,
-        message: 'MongoDB is not connected. Database connection is required for admin login.'
+        message: 'PostgreSQL is not connected. Database connection is required for admin login.'
       });
     }
 
@@ -45,7 +45,7 @@ router.post('/login', loginLimiter, async (req, res, next) => {
       });
     }
 
-    const admin = await AdminUser.findOne({ email });
+    const admin = await AdminUser.findByEmail(email);
     if (!admin) {
       return res.status(401).json({
         ok: false,
@@ -61,20 +61,18 @@ router.post('/login', loginLimiter, async (req, res, next) => {
       });
     }
 
-    admin.lastLoginAt = new Date();
-    await admin.save();
-
-    const token = signAdminToken(admin, rememberMe);
+    const updatedAdmin = await AdminUser.updateLastLogin(admin.id);
+    const token = signAdminToken(updatedAdmin, rememberMe);
     setAuthCookie(res, token, rememberMe);
 
     return res.json({
       ok: true,
       admin: {
-        id: admin._id,
-        name: admin.name,
-        email: admin.email,
-        role: admin.role,
-        lastLoginAt: admin.lastLoginAt
+        id: updatedAdmin.id,
+        name: updatedAdmin.name,
+        email: updatedAdmin.email,
+        role: updatedAdmin.role,
+        lastLoginAt: updatedAdmin.lastLoginAt
       }
     });
   } catch (err) {
@@ -94,7 +92,7 @@ router.get('/me', requireAdmin, (req, res) => {
   return res.json({
     ok: true,
     admin: {
-      id: req.admin._id,
+      id: req.admin.id,
       name: req.admin.name,
       email: req.admin.email,
       role: req.admin.role,
@@ -116,7 +114,7 @@ router.put('/password', requireAdmin, async (req, res, next) => {
       return res.status(400).json({ ok: false, message: 'New password must be between 8 and 128 characters.' });
     }
 
-    const admin = await AdminUser.findById(req.admin._id);
+    const admin = await AdminUser.findById(req.admin.id, { includePassword: true });
     if (!admin) {
       return res.status(404).json({ ok: false, message: 'Admin user not found.' });
     }
@@ -130,12 +128,11 @@ router.put('/password', requireAdmin, async (req, res, next) => {
       return res.status(400).json({ ok: false, message: 'New password must differ from current password.' });
     }
 
-    admin.passwordHash = await bcrypt.hash(newPassword, 12);
-    admin.sessionVersion = (admin.sessionVersion || 1) + 1;
-    await admin.save();
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+    const updated = await AdminUser.updatePassword(admin.id, passwordHash);
 
     await revokeTokenString(req.authToken);
-    const freshToken = signAdminToken(admin, true);
+    const freshToken = signAdminToken(updated, true);
     setAuthCookie(res, freshToken, true);
 
     return res.json({ ok: true, message: 'Password updated successfully.' });

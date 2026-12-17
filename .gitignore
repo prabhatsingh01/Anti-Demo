@@ -1,6 +1,7 @@
-
-# Dependenciec
+# Dependencies
+node_modules
 server/node_modules
 server/.env
+server/uploads
 client/node_modules
 client/.env

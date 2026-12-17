@@ -133,8 +133,8 @@ router.post('/', messageLimiter, async (req, res, next) => {
       let shouldNotify = true;
       if (getDbStatus()) {
         const [profile, settings] = await Promise.all([
-          Profile.findOne({ key: 'main' }).lean(),
-          SiteSettings.findOne({ key: 'main' }).lean()
+          Profile.findMain(),
+          SiteSettings.findMain()
         ]);
         recipientEmail = settings?.contactEmail || profile?.email || '';
         shouldNotify = settings?.notifyOnInquiry !== false;
@@ -151,7 +151,7 @@ router.post('/', messageLimiter, async (req, res, next) => {
       isRead: false,
       status: 'pending',
       replyStatus: 'not_replied',
-      deliveryProvider: forwardResult.ok ? forwardResult.provider : 'mongodb',
+      deliveryProvider: forwardResult.ok ? forwardResult.provider : 'postgresql',
       forwarded: forwardResult.ok
     };
 
@@ -160,11 +160,16 @@ router.post('/', messageLimiter, async (req, res, next) => {
 
     if (getDbStatus()) {
       const saved = await Message.create(storageRecord);
-      savedId = saved._id;
-      storageMode = 'mongodb';
+      savedId = saved.id;
+      storageMode = 'postgresql';
     } else {
       savedId = `mem_${Date.now()}`;
-      inMemoryMessages.push({ _id: savedId, ...storageRecord, createdAt: new Date().toISOString() });
+      inMemoryMessages.push({
+        id: savedId,
+        _id: savedId,
+        ...storageRecord,
+        createdAt: new Date().toISOString()
+      });
     }
 
     return res.status(201).json({

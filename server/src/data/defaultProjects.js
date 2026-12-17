@@ -10,13 +10,13 @@ export const DEFAULT_PROJECTS = [
     shortDescription:
       'Real-time SaaS telemetry dashboard featuring customizable KPI widgets, dark-mode charts, and sub-second filtering.',
     summary:
-      'A high-throughput SaaS telemetry dashboard built with React, Node.js, and MongoDB aggregation pipelines so product teams can inspect live traffic and latency percentiles without page reloads.',
+      'A high-throughput SaaS telemetry dashboard built with React, Node.js, and PostgreSQL window/aggregation queries so product teams can inspect live traffic and latency percentiles without page reloads.',
     highlights: [
       'Streamed live metrics via WebSockets with automatic reconnect and frame batching.',
       'Designed responsive CSS Grid widget layouts supporting desktop, tablet, and mobile.',
       'Achieved 99 Lighthouse Performance score with lean React rendering.'
     ],
-    techStack: ['React', 'Node.js', 'MongoDB', 'WebSockets'],
+    techStack: ['React', 'Node.js', 'PostgreSQL', 'WebSockets'],
     liveUrl: '',
     githubUrl: '',
     actionLabel: 'Live',
@@ -62,15 +62,15 @@ export const DEFAULT_PROJECTS = [
     thumbnailUrl: '',
     images: [],
     shortDescription:
-      'Express & MongoDB contact-form relay with schema validation, spam honeypot checks, and external email forwarding.',
+      'Express & PostgreSQL contact-form relay with schema validation, spam honeypot checks, and external email forwarding.',
     summary:
-      'A full-stack contact and webhook relay powered by Express and Mongoose that validates client submissions, filters automated spam, stores inquiries in MongoDB, and forwards notifications via Message APIs.',
+      'A full-stack contact and webhook relay powered by Express and PostgreSQL that validates client submissions, filters automated spam, stores inquiries reliably, and forwards notifications via Message APIs.',
     highlights: [
       'Implemented strict field validation, honeypot filtering, and clean JSON error codes.',
-      'Persisted inquiries to MongoDB with optional SMTP/Web3Forms email forwarding.',
-      'Maintained sub-50ms median API response latency.'
+      'Persisted inquiries to PostgreSQL with optional SMTP/Web3Forms email forwarding.',
+      'Maintained sub-25ms median API response latency.'
     ],
-    techStack: ['Express', 'MongoDB', 'Node.js', 'REST API'],
+    techStack: ['Express', 'PostgreSQL', 'Node.js', 'REST API'],
     liveUrl: '',
     githubUrl: '',
     actionLabel: 'Try Live',
@@ -89,15 +89,15 @@ export const DEFAULT_PROJECTS = [
     thumbnailUrl: '',
     images: [],
     shortDescription:
-      'Keyboard-first MERN project board with column triage, optimistic React state updates, and instant markdown export.',
+      'Keyboard-first PERN project board with column triage, optimistic React state updates, and instant markdown export.',
     summary:
-      'A collaborative sprint planning board tailored for fast keyboard triage, MongoDB-backed persistence, and clean markdown standup exports.',
+      'A collaborative sprint planning board tailored for fast keyboard triage, PostgreSQL-backed persistence, and clean markdown standup exports.',
     highlights: [
       'Added keyboard shortcuts alongside responsive multi-column card organization.',
-      'Synced board state with Express REST endpoints and MongoDB collections.',
+      'Synced board state with Express REST endpoints and indexed PostgreSQL tables.',
       'Exported sprint summaries directly to formatted Markdown in one click.'
     ],
-    techStack: ['React', 'Express', 'MongoDB', 'PWA'],
+    techStack: ['React', 'Express', 'PostgreSQL', 'PWA'],
     liveUrl: '',
     githubUrl: '',
     actionLabel: 'Demo',

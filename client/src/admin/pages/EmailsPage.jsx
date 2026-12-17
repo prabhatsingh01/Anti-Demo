@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, Mail, Search, XCircle } from 'lucide-react';
 import { apiRequest } from '../api';
 
 export default function EmailsPage() {
+  const { notify } = useOutletContext();
   const [emails, setEmails] = useState([]);
   const [config, setConfig] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState(null);
@@ -14,6 +16,7 @@ export default function EmailsPage() {
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setError('');
     const qs = new URLSearchParams();
     if (statusFilter !== 'all') qs.set('status', statusFilter);
     if (search.trim()) qs.set('search', search.trim());
@@ -24,6 +27,12 @@ export default function EmailsPage() {
         setEmails(res.emails || []);
         setConfig(res.emailConfig || null);
       })
+      .catch((err) => {
+        if (!active) return;
+        const msg = err.message || 'Failed to load email delivery logs.';
+        setError(msg);
+        notify(msg, 'error');
+      })
       .finally(() => {
         if (active) setLoading(false);
       });
@@ -31,7 +40,7 @@ export default function EmailsPage() {
     return () => {
       active = false;
     };
-  }, [statusFilter, search]);
+  }, [statusFilter, search, notify]);
 
   return (
     <div className="adm-stack-lg">
@@ -79,7 +88,9 @@ export default function EmailsPage() {
         </Link>
       </div>
 
-      {loading ? (
+      {error ? (
+        <div className="adm-alert adm-alert-error">{error}</div>
+      ) : loading ? (
         <div className="adm-loading-box">
           <div className="adm-spinner" />
           <p>Loading email delivery logs...</p>

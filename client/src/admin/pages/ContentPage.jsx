@@ -313,7 +313,7 @@ export default function ContentPage() {
                 <div className="adm-inline-row">
                   <input
                     value={srv.title}
-                    placeholder="Service title (e.g. Full-Stack MERN Development)"
+                    placeholder="Service title (e.g. Full-Stack PERN Development)"
                     onChange={(e) => updateListItem('services', idx, 'title', e.target.value)}
                   />
                   <button

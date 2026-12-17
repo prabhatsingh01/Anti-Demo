@@ -407,7 +407,7 @@ export default function Contact({ onToast, profile = PROFILE, settings = DEFAULT
                     <polygon points="22 2 15 22 11 13 2 9 22 2" />
                   </svg>
                 </button>
-                <span className="api-note">Saved directly in MongoDB &amp; routed to Admin Inbox</span>
+                <span className="api-note">Saved directly in PostgreSQL &amp; routed to Admin Inbox</span>
               </div>
 
               {feedback && (

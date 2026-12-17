@@ -76,7 +76,13 @@ export default function ProjectModal({ project, onClose, restoreFocusRef }) {
             {gallery.length > 0 && (
               <div className="modal-gallery">
                 {gallery.map((src, idx) => (
-                  <img key={`${src}-${idx}`} src={src} alt={`${project.title} preview ${idx + 1}`} />
+                  <img
+                    key={`${src}-${idx}`}
+                    src={src}
+                    alt={`${project.title} preview ${idx + 1}`}
+                    loading="lazy"
+                    decoding="async"
+                  />
                 ))}
               </div>
             )}

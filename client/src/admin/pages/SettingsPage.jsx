@@ -82,7 +82,7 @@ export default function SettingsPage() {
           </div>
           <div className="adm-kv-list">
             <div className="adm-kv-row">
-              <span>MongoDB Status</span>
+              <span>PostgreSQL Status</span>
               <span className={`adm-pill ${health?.database === 'connected' ? 'status-converted' : 'status-failed'}`}>
                 {health?.database === 'connected' ? 'Connected' : 'Fallback'}
               </span>

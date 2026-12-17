@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Express + MongoDB backend API for the personal portfolio",
+  "description": "Express + PostgreSQL backend API for the personal portfolio",
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
+    "compression": "^1.8.2",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.6.1",
@@ -18,8 +19,8 @@
     "express-rate-limit": "^8.7.6",
     "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^8.24.14",
     "multer": "^2.5.0",
-    "nodemailer": "^10.6.7"
+    "nodemailer": "^10.6.7",
+    "pg": "^8.23.1"
   }
 }

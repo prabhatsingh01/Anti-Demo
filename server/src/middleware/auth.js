@@ -25,7 +25,7 @@ export function signAdminToken(admin, rememberMe = false) {
   const jti = crypto.randomUUID();
   const expiresIn = rememberMe ? '7d' : '12h';
   const payload = {
-    sub: String(admin._id),
+    sub: String(admin.id || admin._id),
     email: admin.email,
     role: admin.role,
     sv: admin.sessionVersion || 1,
@@ -76,11 +76,7 @@ export async function revokeTokenString(token) {
   try {
     const decoded = verifyAdminToken(token);
     if (decoded?.jti && decoded?.exp) {
-      await RevokedToken.updateOne(
-        { jti: decoded.jti },
-        { $setOnInsert: { jti: decoded.jti, expiresAt: new Date(decoded.exp * 1000) } },
-        { upsert: true }
-      );
+      await RevokedToken.upsert(decoded.jti, new Date(decoded.exp * 1000));
     }
   } catch {
     // Token already invalid or expired; nothing to revoke
@@ -109,13 +105,13 @@ export async function requireAdmin(req, res, next) {
       return res.status(401).json({ ok: false, message: 'Invalid session token.' });
     }
 
-    const revoked = await RevokedToken.exists({ jti: decoded.jti });
+    const revoked = await RevokedToken.isRevoked(decoded.jti);
     if (revoked) {
       clearAuthCookie(res);
       return res.status(401).json({ ok: false, message: 'Session has been logged out.' });
     }
 
-    const admin = await AdminUser.findById(decoded.sub).select('-passwordHash').lean();
+    const admin = await AdminUser.findById(decoded.sub);
     if (!admin || admin.role !== 'admin') {
       clearAuthCookie(res);
       return res.status(401).json({ ok: false, message: 'Account is not authorized.' });

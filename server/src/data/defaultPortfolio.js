@@ -2,14 +2,14 @@ export const DEFAULT_PROFILE = {
   key: 'main',
   brandInitials: 'PS',
   name: 'Prabhat Singh',
-  professionalTitle: 'MERN Stack & UI Engineer',
+  professionalTitle: 'PERN Stack & UI Engineer',
   avatarUrl: '',
-  bio: "I'm a full-stack developer who cares equally about database clarity under the hood and smooth UI craft in the browser. Over the past four years, I've designed and shipped MERN stack web platforms, telemetry dashboards, and Express/MongoDB APIs for startups and product teams.",
+  bio: "I'm a full-stack developer who cares equally about database clarity under the hood and smooth UI craft in the browser. Over the past four years, I've designed and shipped PERN stack web platforms, telemetry dashboards, and Express/PostgreSQL APIs for startups and product teams.",
   email: 'prabhatsinghc01@example.com',
   phone: '',
   location: 'Noida, UP',
   availabilityText: 'Available for freelance & full-time roles',
-  skills: ['MongoDB', 'Express.js', 'React 18', 'Node.js', 'TypeScript', 'REST APIs', 'Design Systems', 'Docker'],
+  skills: ['PostgreSQL', 'Express.js', 'React 18', 'Node.js', 'TypeScript', 'REST APIs', 'Design Systems', 'Docker'],
   socialLinks: {
     github: 'https://github.com',
     linkedin: 'https://linkedin.com',
@@ -22,17 +22,17 @@ export const DEFAULT_PROFILE = {
 
 export const DEFAULT_SITE_SETTINGS = {
   key: 'main',
-  siteTitle: 'Prabhat Singh — MERN Stack Portfolio',
+  siteTitle: 'Prabhat Singh — PERN Stack Portfolio',
   siteDescription:
-    'Personal portfolio of Prabhat Singh — MERN Stack Developer & UI Engineer building fast, accessible full-stack web applications.',
-  seoTitle: 'Prabhat Singh — MERN Stack Developer & UI Engineer',
+    'Personal portfolio of Prabhat Singh — PERN Stack Developer & UI Engineer building fast, accessible full-stack web applications.',
+  seoTitle: 'Prabhat Singh — PERN Stack Developer & UI Engineer',
   seoDescription:
-    'Full-stack web applications, design systems, and REST APIs built with MongoDB, Express, React, and Node.js.',
+    'Full-stack web applications, design systems, and REST APIs built with PostgreSQL, Express, React, and Node.js.',
 
   heroBadge: 'Available for freelance & full-time roles',
-  heroHeading: 'Building fast, thoughtful MERN web experiences that scale.',
-  heroSubtitle: 'Focused on MongoDB data modeling, Express REST APIs, and responsive React interfaces.',
-  heroRoles: ['MERN Stack Developer', 'React UI Engineer', 'Express API Architect', 'Design Systems Builder'],
+  heroHeading: 'Building fast, thoughtful PERN web experiences that scale.',
+  heroSubtitle: 'Focused on PostgreSQL data modeling, Express REST APIs, and responsive React interfaces.',
+  heroRoles: ['PERN Stack Developer', 'React UI Engineer', 'Express API Architect', 'Design Systems Builder'],
   heroMetrics: [
     { value: '4+', label: 'Years Building' },
     { value: '28+', label: 'Projects Delivered' },
@@ -45,15 +45,15 @@ export const DEFAULT_SITE_SETTINGS = {
   aboutLead:
     "I'm a full-stack developer who cares equally about database clarity under the hood and smooth UI craft in the browser.",
   aboutParagraphs: [
-    "Over the past four years, I've designed and shipped MERN stack web platforms, telemetry dashboards, and Express/MongoDB APIs for startups and product teams. I enjoy simplifying messy workflows into fast, maintainable applications.",
+    "Over the past four years, I've designed and shipped PERN stack web platforms, telemetry dashboards, and Express/PostgreSQL APIs for startups and product teams. I enjoy simplifying messy workflows into fast, maintainable applications.",
     "When I'm not coding, I experiment with micro-interactions, refine React component libraries, and write notes on API reliability and front-end accessibility."
   ],
-  aboutExperienceLabel: '4+ Years MERN Stack',
+  aboutExperienceLabel: '4+ Years PERN Stack',
   aboutSpecialtyLabel: 'React Apps & REST APIs',
   aboutPillars: [
     {
       title: 'Full-Stack Speed',
-      description: 'Lean React bundles, indexed MongoDB queries, and smooth 60fps transitions.'
+      description: 'Lean React bundles, indexed PostgreSQL queries, and smooth 60fps transitions.'
     },
     {
       title: 'Human-Centered UI',
@@ -62,7 +62,7 @@ export const DEFAULT_SITE_SETTINGS = {
   ],
 
   skillsHeading: 'Technologies I work with',
-  skillsSubtitle: 'A MERN-centered toolkit focused on reliability, developer ergonomics, and modern web standards.',
+  skillsSubtitle: 'A PERN-centered toolkit focused on reliability, developer ergonomics, and modern web standards.',
   skillCategories: [
     {
       id: 'frontend',
@@ -78,15 +78,15 @@ export const DEFAULT_SITE_SETTINGS = {
     },
     {
       id: 'backend',
-      title: 'Node, Express & MongoDB',
-      subtitle: 'Full-stack APIs & data modeling',
+      title: 'Node, Express & PostgreSQL',
+      subtitle: 'Full-stack APIs & relational modeling',
       accent: 'indigo',
       bars: [
         { label: 'Node.js & Express REST APIs', level: 92 },
-        { label: 'MongoDB & Mongoose Schemas', level: 90 },
+        { label: 'PostgreSQL & SQL Optimization', level: 90 },
         { label: 'Auth, Validation & Webhooks', level: 88 }
       ],
-      tags: ['MongoDB', 'Express', 'Node.js', 'REST / JWT']
+      tags: ['PostgreSQL', 'Express', 'Node.js', 'REST / JWT']
     },
     {
       id: 'workflow',
@@ -96,16 +96,16 @@ export const DEFAULT_SITE_SETTINGS = {
       bars: [
         { label: 'Git & GitHub Actions', level: 93 },
         { label: 'UI Prototyping (Figma)', level: 87 },
-        { label: 'Docker, Atlas & Edge Deploy', level: 84 }
+        { label: 'Docker, Neon & Edge Deploy', level: 84 }
       ],
-      tags: ['MongoDB Atlas', 'Docker', 'Playwright', 'Vercel']
+      tags: ['PostgreSQL', 'Docker', 'Playwright', 'Vercel']
     }
   ],
 
   services: [
     {
-      title: 'Full-Stack MERN Development',
-      description: 'End-to-end web applications powered by MongoDB schemas, Express REST APIs, and responsive React frontends.',
+      title: 'Full-Stack PERN Development',
+      description: 'End-to-end web applications powered by PostgreSQL schemas, Express REST APIs, and responsive React frontends.',
       icon: 'layers'
     },
     {
@@ -122,10 +122,10 @@ export const DEFAULT_SITE_SETTINGS = {
 
   experience: [
     {
-      role: 'Senior MERN Stack Engineer',
+      role: 'Senior PERN Stack Engineer',
       company: 'Freelance & Product Consulting',
       period: '2024 — Present',
-      description: 'Architecting full-stack SaaS dashboards, custom CMS platforms, and scalable Express/MongoDB APIs for startups.'
+      description: 'Architecting full-stack SaaS dashboards, custom CMS platforms, and scalable Express/PostgreSQL APIs for startups.'
     },
     {
       role: 'Full-Stack React & Node Developer',
@@ -155,18 +155,18 @@ export const DEFAULT_SITE_SETTINGS = {
   contactHeading: "Let's build something together",
   contactSubtitle: 'Send an enquiry directly — saved securely in the database and delivered to my inbox.',
   contactLead:
-    'I typically reply within 24 hours. Open to MERN stack engineering, React UI architecture, and select freelance engagements.',
+    'I typically reply within 24 hours. Open to PERN stack engineering, React UI architecture, and select freelance engagements.',
   contactEmail: 'prabhatsinghc01@example.com',
   contactPhone: '',
   contactLocation: 'Noida, UP',
 
-  footerText: 'Built with MongoDB, Express, React & Node.js.',
+  footerText: 'Built with PostgreSQL, Express, React & Node.js.',
   footerLinks: [
     { label: 'Top', url: '#home' },
     { label: 'About', url: '#about' },
     { label: 'Projects', url: '#projects' },
     { label: 'Contact', url: '#contact' }
   ],
-  emailSignature: 'Best regards,\nPrabhat Singh\nMERN Stack & UI Engineer',
+  emailSignature: 'Best regards,\nPrabhat Singh\nPERN Stack & UI Engineer',
   notifyOnInquiry: true
 };

@@ -545,7 +545,7 @@ export default function ProjectsPage() {
                     id="proj-tech"
                     value={form.techStackText}
                     onChange={(e) => setForm({ ...form, techStackText: e.target.value })}
-                    placeholder="React, Node.js, MongoDB, Express"
+                    placeholder="React, Node.js, PostgreSQL, Express"
                   />
                 </div>
 

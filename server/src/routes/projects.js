@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { getDbStatus } from '../config/db.js';
 import { Project } from '../models/Project.js';
 import { DEFAULT_PROJECTS } from '../data/defaultProjects.js';
+import { getCachedProjects, setCachedProjects } from '../services/portfolioCache.js';
 
 const router = Router();
 
@@ -10,14 +11,23 @@ router.get('/', async (req, res, next) => {
     const { category } = req.query;
     const validCategories = ['web-app', 'ui-ux', 'api', 'mobile', 'other'];
     const hasFilter = typeof category === 'string' && validCategories.includes(category);
+    const cacheKey = hasFilter ? category : 'all';
 
     if (getDbStatus()) {
-      const filter = hasFilter ? { published: true, category } : { published: true };
-      const dbProjects = await Project.find(filter)
-        .sort({ featured: -1, order: 1, createdAt: -1 })
-        .lean();
+      let cached = getCachedProjects(cacheKey);
+      if (!cached) {
+        const dbProjects = await Project.findPublished({ category: hasFilter ? category : undefined });
+        cached = setCachedProjects(cacheKey, { source: 'postgresql', projects: dbProjects });
+      }
 
-      return res.json({ source: 'mongodb', projects: dbProjects });
+      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+      res.setHeader('ETag', cached.etag);
+
+      if (req.headers['if-none-match'] === cached.etag) {
+        return res.status(304).end();
+      }
+
+      return res.json(cached.payload);
     }
 
     const fallbackProjects = hasFilter

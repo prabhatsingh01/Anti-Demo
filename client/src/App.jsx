@@ -1,17 +1,8 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import PortfolioPage from './pages/PortfolioPage';
-import { AuthProvider } from './admin/AuthContext';
-import ProtectedRoute from './admin/ProtectedRoute';
-import AdminLayout from './admin/components/AdminLayout';
-import LoginPage from './admin/pages/LoginPage';
-import OverviewPage from './admin/pages/OverviewPage';
-import ProjectsPage from './admin/pages/ProjectsPage';
-import ContentPage from './admin/pages/ContentPage';
-import ProfilePage from './admin/pages/ProfilePage';
-import InquiriesPage from './admin/pages/InquiriesPage';
-import EmailsPage from './admin/pages/EmailsPage';
-import SettingsPage from './admin/pages/SettingsPage';
+
+const AdminRouter = lazy(() => import('./admin/AdminRouter'));
 
 export default function App() {
   const [theme, setTheme] = useState(() => {
@@ -30,35 +21,23 @@ export default function App() {
 
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <Routes>
-          <Route
-            path="/"
-            element={<PortfolioPage theme={theme} onToggleTheme={handleToggleTheme} />}
-          />
+      <Routes>
+        <Route
+          path="/"
+          element={<PortfolioPage theme={theme} onToggleTheme={handleToggleTheme} />}
+        />
 
-          <Route path="/admin/login" element={<LoginPage />} />
+        <Route
+          path="/admin/*"
+          element={
+            <Suspense fallback={<div style={{ minHeight: '100vh' }} />}>
+              <AdminRouter theme={theme} onToggleTheme={handleToggleTheme} />
+            </Suspense>
+          }
+        />
 
-          <Route
-            path="/admin"
-            element={
-              <ProtectedRoute>
-                <AdminLayout theme={theme} onToggleTheme={handleToggleTheme} />
-              </ProtectedRoute>
-            }
-          >
-            <Route index element={<OverviewPage />} />
-            <Route path="projects" element={<ProjectsPage />} />
-            <Route path="content" element={<ContentPage />} />
-            <Route path="profile" element={<ProfilePage />} />
-            <Route path="inquiries" element={<InquiriesPage />} />
-            <Route path="emails" element={<EmailsPage />} />
-            <Route path="settings" element={<SettingsPage />} />
-          </Route>
-
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </AuthProvider>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
     </BrowserRouter>
   );
 }

@@ -41,7 +41,7 @@ export default function About({ profile = PROFILE, settings = DEFAULT_SITE_SETTI
           <div ref={cardReveal.ref} className={`about-portrait-card reveal${cardReveal.isVisible ? ' is-visible' : ''}`}>
             <div className="portrait-frame">
               {avatarUrl ? (
-                <img src={avatarUrl} alt={displayName} className="portrait-photo" />
+                <img src={avatarUrl} alt={displayName} className="portrait-photo" decoding="async" />
               ) : (
                 <svg className="portrait-svg" viewBox="0 0 320 340" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label={`Stylized illustration representing ${displayName}`}>
                   <defs>

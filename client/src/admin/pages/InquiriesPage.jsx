@@ -110,6 +110,8 @@ export default function InquiriesPage() {
         }
         setDetail(inq);
       } catch (err) {
+        setSelectedId(null);
+        setDetail(null);
         notify(err.message || 'Could not load inquiry details.', 'error');
       } finally {
         setDetailLoading(false);
@@ -120,11 +122,18 @@ export default function InquiriesPage() {
 
   useEffect(() => {
     const paramId = searchParams.get('id');
+    const paramIsRead = searchParams.get('isRead');
+
+    if (paramIsRead === 'true' || paramIsRead === 'false') {
+      setReadFilter(paramIsRead);
+    }
     if (paramId) {
       openInquiryDetail(paramId);
+    }
+    if (paramId || paramIsRead === 'true' || paramIsRead === 'false') {
       setSearchParams({}, { replace: true });
     }
-  }, []);
+  }, [searchParams, openInquiryDetail, setSearchParams]);
 
   const handleUpdateInquiry = async (id, patch) => {
     try {
@@ -238,7 +247,7 @@ export default function InquiriesPage() {
           </select>
 
           <select value={readFilter} onChange={(e) => setReadFilter(e.target.value)} className="adm-select">
-            <option value="all">All Messages ({inquiries.length})</option>
+            <option value="all">All Messages</option>
             <option value="false">Unread ({unreadCount})</option>
             <option value="true">Read</option>
           </select>

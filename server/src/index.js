@@ -2,6 +2,7 @@ import './config/env.js';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -10,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-import { connectDB, getDbStatus } from './config/db.js';
+import { closeDB, connectDB, getDbStatus } from './config/db.js';
 import { ensureInitialData } from './services/bootstrapService.js';
 import { UPLOADS_DIR } from './middleware/upload.js';
 import authRouter from './routes/auth.js';
@@ -20,16 +21,23 @@ import messagesRouter from './routes/messages.js';
 import adminRouter from './routes/admin.js';
 
 const app = express();
-const PORT = Number(process.env.PORT) || 5000;
+const PORT = Number(process.env.PORT) || 5002;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
 const ALLOWED_ORIGINS = CLIENT_ORIGIN.split(',').map((s) => s.trim()).filter(Boolean);
 
 app.set('trust proxy', 1);
+app.disable('x-powered-by');
 
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: 'cross-origin' },
     contentSecurityPolicy: false
+  })
+);
+
+app.use(
+  compression({
+    threshold: 1024
   })
 );
 
@@ -47,28 +55,33 @@ app.use(
     } catch {
       // Invalid Origin header
     }
-    return callback(new Error('Not allowed by CORS'));
+    const corsError = new Error('Not allowed by CORS');
+    corsError.status = 403;
+    return callback(corsError);
   })
 );
 
 app.use(cookieParser());
 app.use(express.json({ limit: '512kb' }));
 
-// Serve uploaded media files securely
+// Serve uploaded media files securely with long browser cache
 app.use(
   '/uploads',
   express.static(UPLOADS_DIR, {
+    maxAge: '7d',
+    immutable: true,
     setHeaders: (res) => {
       res.setHeader('X-Content-Type-Options', 'nosniff');
-      res.setHeader('Cache-Control', 'public, max-age=604800');
     }
   })
 );
 
 app.get('/api/health', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   res.json({
     ok: true,
-    stack: 'MERN',
+    stack: 'PERN',
+    engine: 'postgresql',
     database: getDbStatus() ? 'connected' : 'fallback',
     timestamp: new Date().toISOString()
   });
@@ -83,11 +96,30 @@ app.use('/api/admin', adminRouter);
 // Serve built React frontend in production if client/dist exists
 const clientDistPath = path.resolve(__dirname, '../../client/dist');
 if (fs.existsSync(clientDistPath)) {
-  app.use(express.static(clientDistPath));
+  app.use(
+    '/assets',
+    express.static(path.join(clientDistPath, 'assets'), {
+      maxAge: '1y',
+      immutable: true
+    })
+  );
+
+  app.use(
+    express.static(clientDistPath, {
+      maxAge: '1h',
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('index.html')) {
+          res.setHeader('Cache-Control', 'no-cache');
+        }
+      }
+    })
+  );
+
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api/') || req.path.startsWith('/uploads/')) {
       return next();
     }
+    res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(clientDistPath, 'index.html'));
   });
 }
@@ -98,14 +130,32 @@ app.use((err, _req, res, _next) => {
   res.status(err.status || 500).json({ ok: false, message: err.message || 'Internal server error.' });
 });
 
+let serverInstance = null;
+
 async function startServer() {
   const connected = await connectDB();
   if (connected) {
     await ensureInitialData();
   }
-  app.listen(PORT, () => {
+  serverInstance = app.listen(PORT, () => {
     console.log(`[server] Express API listening on http://localhost:${PORT}`);
   });
 }
+
+async function shutdown(signal) {
+  console.log(`[server] ${signal} received, shutting down cleanly...`);
+  if (serverInstance) {
+    serverInstance.close(async () => {
+      await closeDB();
+      process.exit(0);
+    });
+  } else {
+    await closeDB();
+    process.exit(0);
+  }
+}
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
 
 startServer();
